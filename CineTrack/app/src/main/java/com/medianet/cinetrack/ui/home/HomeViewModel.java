@@ -1,0 +1,27 @@
+package com.medianet.cinetrack.ui.home;
+
+import androidx.lifecycle.LiveData;
+import androidx.lifecycle.MutableLiveData;
+import androidx.lifecycle.ViewModel;
+
+import com.medianet.cinetrack.data.api.model.Movie;
+import com.medianet.cinetrack.data.repository.MovieRepository;
+import com.medianet.cinetrack.utils.UiState;
+
+import java.util.List;
+
+public class HomeViewModel extends ViewModel {
+
+    private final MovieRepository repository = new MovieRepository();
+
+    private final MutableLiveData<UiState<List<Movie>>> moviesState = new MutableLiveData<>();
+    private final MutableLiveData<UiState<List<Movie>>> seriesState = new MutableLiveData<>();
+
+    public LiveData<UiState<List<Movie>>> getMoviesState() { return moviesState; }
+    public LiveData<UiState<List<Movie>>> getSeriesState() { return seriesState; }
+
+    public void loadAll() {
+        repository.getTrendingMovies().observeForever(s -> moviesState.setValue(s));
+        repository.getTrendingSeries().observeForever(s -> seriesState.setValue(s));
+    }
+}
