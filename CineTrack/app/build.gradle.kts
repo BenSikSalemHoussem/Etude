@@ -40,11 +40,20 @@ dependencies {
     testImplementation(libs.junit)
     androidTestImplementation(libs.ext.junit)
     androidTestImplementation(libs.espresso.core)
+
+    // --- Lottie ---
     implementation("com.airbnb.android:lottie:6.4.0")
+
     // Firebase BOM (gère les versions automatiquement)
+    // --- Firebase ---
     implementation(platform("com.google.firebase:firebase-bom:34.12.0"))
     implementation("com.google.firebase:firebase-auth")
     implementation("com.google.firebase:firebase-firestore")
     implementation("com.google.firebase:firebase-messaging")
     //implementation("com.google.firebase:firebase-analytics")
+
+    // --- Material + UI ---
+    implementation("com.google.android.material:material:1.12.0")
+    implementation("androidx.constraintlayout:constraintlayout:2.1.4")
+    implementation("androidx.swiperefreshlayout:swiperefreshlayout:1.1.0")
 }

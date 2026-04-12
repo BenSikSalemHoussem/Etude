@@ -53,6 +53,7 @@ public class LoginActivity extends AppCompatActivity {
             switch (state.status) {
                 case LOADING:
                     btnLogin.setEnabled(false);
+                    btnLogin.setVisibility(View.GONE);
                     progressBar.setVisibility(View.VISIBLE);
                     textError.setVisibility(View.GONE);
                     break;
@@ -62,6 +63,7 @@ public class LoginActivity extends AppCompatActivity {
                     break;
                 case ERROR:
                     btnLogin.setEnabled(true);
+                    btnLogin.setVisibility(View.VISIBLE);
                     progressBar.setVisibility(View.GONE);
                     textError.setVisibility(View.VISIBLE);
                     textError.setText(state.message);
