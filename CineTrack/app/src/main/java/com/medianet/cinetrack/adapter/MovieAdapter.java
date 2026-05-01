@@ -65,7 +65,8 @@ public class MovieAdapter extends RecyclerView.Adapter<MovieAdapter.MovieViewHol
         void bind(Movie movie) {
             textTitle.setText(movie.getDisplayTitle());
             textYear.setText(movie.getYear());
-            textRating.setText("★ " + String.format("%.1f", movie.getVoteAverage()));
+            //textRating.setText("★ " + String.format("%.1f", movie.getVoteAverage()));
+            textRating.setText(movie.getVoteAverageStr());
 
             Glide.with(itemView.getContext())
                     .load(movie.getFullPosterUrl())

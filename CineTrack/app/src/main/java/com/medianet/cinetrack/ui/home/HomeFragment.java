@@ -7,6 +7,7 @@ import android.view.ViewGroup;
 
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
+import androidx.navigation.Navigation;
 import androidx.recyclerview.widget.LinearLayoutManager;
 
 import com.medianet.cinetrack.R;
@@ -96,11 +97,10 @@ public class HomeFragment extends Fragment {
     }
 
     private void navigateToDetail(Movie movie) {
-        // sera connecté au Navigation Component dans MainActivity
         Bundle args = new Bundle();
-        args.putInt("movieId", movie.getId());
-        args.putString("mediaType", movie.getMediaType());
-        // Navigation.findNavController(requireView()).navigate(R.id.action_home_to_detail, args);
+        args.putString("movieId", movie.getId());
+        Navigation.findNavController(requireView())
+                .navigate(R.id.action_home_to_detail, args);
         Toast.makeText(getContext(), movie.getDisplayTitle(), Toast.LENGTH_SHORT).show();
     }
 }

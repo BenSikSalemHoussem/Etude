@@ -1,20 +1,20 @@
 package com.medianet.cinetrack.data.api;
 
+import com.medianet.cinetrack.utils.Constants;
 import retrofit2.Retrofit;
 import retrofit2.converter.gson.GsonConverterFactory;
 
 public class ApiClient {
 
-    private static final String BASE_URL = "https://api.themoviedb.org/3/";
-    private static Retrofit instance;
+    private static Retrofit imdbInstance;
 
-    public static Retrofit getInstance() {
-        if (instance == null) {
-            instance = new Retrofit.Builder()
-                    .baseUrl(BASE_URL)
-                    .addConverterFactory(GsonConverterFactory.create())
-                    .build();
+    public static Retrofit getImdbInstance() {
+        if (imdbInstance == null) {
+            imdbInstance = new Retrofit.Builder()
+                .baseUrl(Constants.IMDB_BASE_URL)
+                .addConverterFactory(GsonConverterFactory.create())
+                .build();
         }
-        return instance;
+        return imdbInstance;
     }
 }

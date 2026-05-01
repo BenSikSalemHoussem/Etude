@@ -1,13 +1,13 @@
 package com.medianet.cinetrack.data.repository;
 
+import android.util.Log;
+
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 
 import com.medianet.cinetrack.data.api.ApiClient;
-import com.medianet.cinetrack.data.api.TmdbApiService;
+import com.medianet.cinetrack.data.api.ImdbApiService;
 import com.medianet.cinetrack.data.api.model.Movie;
-import com.medianet.cinetrack.data.api.model.TrendingResponse;
-import com.medianet.cinetrack.utils.Constants;
 import com.medianet.cinetrack.utils.UiState;
 
 import java.util.List;
@@ -17,37 +17,52 @@ import retrofit2.Response;
 
 public class MovieRepository {
 
-    private final TmdbApiService api;
+    private final ImdbApiService api;
 
     public MovieRepository() {
-        api = ApiClient.getInstance().create(TmdbApiService.class);
+        api = ApiClient.getImdbInstance().create(ImdbApiService.class);
     }
 
-    public LiveData<UiState<List<Movie>>> getTrendingMovies() {
-        return fetchTrending(api.getTrendingMovies(Constants.TMDB_API_KEY));
-    }
-
-    public LiveData<UiState<List<Movie>>> getTrendingSeries() {
-        return fetchTrending(api.getTrendingSeries(Constants.TMDB_API_KEY));
-    }
-
-    private LiveData<UiState<List<Movie>>> fetchTrending(Call<TrendingResponse> call) {
+    public LiveData<UiState<List<Movie>>> getTop100Movies() {
         MutableLiveData<UiState<List<Movie>>> result = new MutableLiveData<>();
         result.setValue(UiState.loading());
 
-        call.enqueue(new Callback<TrendingResponse>() {
+        api.getTop100Movies().enqueue(new Callback<List<Movie>>() {
             @Override
-            public void onResponse(Call<TrendingResponse> call, Response<TrendingResponse> response) {
+            public void onResponse(Call<List<Movie>> call, Response<List<Movie>> response) {
                 if (response.isSuccessful() && response.body() != null) {
-                    result.setValue(UiState.success(response.body().getResults()));
+                    result.setValue(UiState.success(response.body()));
                 } else {
-                    result.setValue(UiState.error("Erreur serveur : " + response.code()));
+                    result.setValue(UiState.error("Erreur : " + response.code()));
                 }
             }
 
             @Override
-            public void onFailure(Call<TrendingResponse> call, Throwable t) {
-                result.setValue(UiState.error("Pas de connexion internet"));
+            public void onFailure(Call<List<Movie>> call, Throwable t) {
+                result.setValue(UiState.error("Pas de connexion"));
+            }
+        });
+        return result;
+    }
+
+    public LiveData<UiState<Movie>> getMovieDetail(String id) {
+        MutableLiveData<UiState<Movie>> result = new MutableLiveData<>();
+        result.setValue(UiState.loading());
+
+        api.getMovieDetail(id).enqueue(new Callback<Movie>() {
+            @Override
+            public void onResponse(Call<Movie> call, Response<Movie> response) {
+                if (response.isSuccessful() && response.body() != null) {
+                    result.setValue(UiState.success(response.body()));
+                } else {
+                    result.setValue(UiState.error("Erreur : " + response.code()));
+                }
+            }
+
+            @Override
+            public void onFailure(Call<Movie> call, Throwable t) {
+                Log.e("Pas de connexion",t.getMessage());
+                result.setValue(UiState.error("Pas de connexion"));
             }
         });
         return result;

@@ -21,7 +21,7 @@ public class HomeViewModel extends ViewModel {
     public LiveData<UiState<List<Movie>>> getSeriesState() { return seriesState; }
 
     public void loadAll() {
-        repository.getTrendingMovies().observeForever(s -> moviesState.setValue(s));
-        repository.getTrendingSeries().observeForever(s -> seriesState.setValue(s));
+        repository.getTop100Movies().observeForever(s -> moviesState.setValue(s));
+        //repository.getTrendingSeries().observeForever(s -> seriesState.setValue(s));
     }
 }

@@ -2,52 +2,62 @@ package com.medianet.cinetrack.data.api.model;
 
 import com.google.gson.annotations.SerializedName;
 
+import java.util.List;
 
 public class Movie {
 
     @SerializedName("id")
-    private int id;
+    private String id;
 
     @SerializedName("title")
     private String title;
 
-    @SerializedName("name") // pour les séries
-    private String name;
+    @SerializedName("image")
+    private String image;
 
-    @SerializedName("poster_path")
-    private String posterPath;
+    @SerializedName("rating")
+    private String rating;
 
-    @SerializedName("vote_average")
-    private double voteAverage;
+    @SerializedName("year")
+    private String year;
 
-    @SerializedName("release_date")
-    private String releaseDate;
+    @SerializedName("genre")
+    private java.util.List<String> genre;
 
-    @SerializedName("first_air_date")
-    private String firstAirDate;
+    @SerializedName("description")
+    private String description;
 
-    @SerializedName("media_type")
-    private String mediaType;
+    //@SerializedName("director")
+    //private String director;
+    //private List<String> director;
 
-    public int getId() { return id; }
+    @SerializedName("writers")
+    private java.util.List<String> writers;
 
-    public String getDisplayTitle() {
-        return title != null ? title : name;
-    }
+    @SerializedName("cast")
+    private java.util.List<String> cast;
 
-    public String getPosterPath() { return posterPath; }
+    @SerializedName("trailer")
+    private String trailer;
 
-    public String getFullPosterUrl() {
-        return "https://image.tmdb.org/t/p/w500" + posterPath;
-    }
+    @SerializedName("imdb_link")
+    private String imdbLink;
 
-    public double getVoteAverage() { return voteAverage; }
+    public String getId()          { return id; }
+    public String getTitle()       { return title; }
+    public String getImage()       { return image; }
+    public String getRating()      { return rating; }
+    public String getYear()        { return year; }
+    public String getDescription() { return description; }
+    //public String getDirector()    { return director; }
+    //public List<String> getDirector()    { return director; }
+    public String getTrailer()     { return trailer; }
+    public java.util.List<String> getGenre()   { return genre; }
+    public java.util.List<String> getCast()    { return cast; }
+    public java.util.List<String> getWriters() { return writers; }
 
-    public String getYear() {
-        String date = releaseDate != null ? releaseDate : firstAirDate;
-        if (date != null && date.length() >= 4) return date.substring(0, 4);
-        return "";
-    }
-
-    public String getMediaType() { return mediaType; }
+    // Compatibilité avec l'adapter existant
+    public String getDisplayTitle()    { return title; }
+    public String getFullPosterUrl()   { return image; }
+    public String getVoteAverageStr()  { return rating != null ? "★ " + rating : ""; }
 }
