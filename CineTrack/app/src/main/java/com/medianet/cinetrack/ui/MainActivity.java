@@ -46,8 +46,8 @@ public class MainActivity extends AppCompatActivity {
                 R.id.homeFragment,
                 R.id.searchFragment,
                 R.id.watchlistFragment,
-                R.id.statsFragment,
-                R.id.profileFragment
+                R.id.profileFragment,
+                R.id.aboutFragment
         ).setOpenableLayout(drawerLayout).build();
 
         // Connecter Toolbar + Drawer

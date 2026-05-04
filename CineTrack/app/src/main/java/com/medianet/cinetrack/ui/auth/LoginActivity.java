@@ -49,6 +49,10 @@ public class LoginActivity extends AppCompatActivity {
                 startActivity(new Intent(this, RegisterActivity.class))
         );
 
+        findViewById(R.id.textForgot).setOnClickListener(v ->
+                startActivity(new Intent(this, ForgotPasswordActivity.class))
+        );
+
         viewModel.getAuthState().observe(this, state -> {
             switch (state.status) {
                 case LOADING:

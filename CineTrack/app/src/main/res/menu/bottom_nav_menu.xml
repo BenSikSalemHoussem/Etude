@@ -17,13 +17,13 @@
         android:title="Ma Liste"/>
 
     <item
-        android:id="@+id/statsFragment"
-        android:icon="@drawable/ic_stats"
-        android:title="Stats"/>
-
-    <item
         android:id="@+id/profileFragment"
         android:icon="@drawable/ic_person"
         android:title="Profil"/>
+
+    <item
+        android:id="@+id/aboutFragment"
+        android:icon="@drawable/ic_info"
+        android:title="À propos"/>
 
 </menu>

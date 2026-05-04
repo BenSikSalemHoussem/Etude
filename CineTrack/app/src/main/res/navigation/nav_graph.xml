@@ -24,6 +24,15 @@
         android:id="@+id/action_home_to_detail"
         app:destination="@id/detailFragment"/>
 
+    <fragment
+        android:id="@+id/profileFragment"
+        android:name="com.medianet.cinetrack.ui.profile.ProfileFragment"
+        android:label="Profil"/>
+
+    <fragment
+        android:id="@+id/aboutFragment"
+        android:name="com.medianet.cinetrack.ui.about.AboutFragment"
+        android:label="À propos"/>
 <!--
     <fragment
         android:id="@+id/searchFragment"
@@ -39,11 +48,6 @@
         android:id="@+id/statsFragment"
         android:name="com.medianet.cinetrack.ui.stats.StatsFragment"
         android:label="Statistiques"/>
-
-    <fragment
-        android:id="@+id/profileFragment"
-        android:name="com.medianet.cinetrack.ui.profile.ProfileFragment"
-        android:label="Profil"/>
 
     <fragment
         android:id="@+id/settingsFragment"
