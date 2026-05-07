@@ -31,6 +31,7 @@ public class DetailFragment extends Fragment {
     private CastAdapter castAdapter;
     private FirestoreRepository firestoreRepo;
     private Movie currentMovie;
+    private boolean isFavorite = false;
 
     private ImageView imgPoster;
     private TextView textTitle, textYear, textGenre,
@@ -38,7 +39,7 @@ public class DetailFragment extends Fragment {
     private LottieAnimationView lottieLoading;
     private RecyclerView recyclerCast;
     private ImageButton btnBack, btnBookmark, btnTrailer;
-    private MaterialButton btnAddToWatchlist, btnReview;
+    private MaterialButton btnAddToFavorites, btnReview;
 
     @Override
     public View onCreateView(LayoutInflater inflater, ViewGroup container, Bundle savedInstanceState) {
@@ -60,7 +61,7 @@ public class DetailFragment extends Fragment {
         btnBack          = view.findViewById(R.id.btnBack);
         btnBookmark      = view.findViewById(R.id.btnBookmark);
         btnTrailer       = view.findViewById(R.id.btnTrailer);
-        btnAddToWatchlist = view.findViewById(R.id.btnAddToWatchlist);
+        btnAddToFavorites = view.findViewById(R.id.btnAddToFavorites);
         btnReview        = view.findViewById(R.id.btnReview);
 
         firestoreRepo = new FirestoreRepository();
@@ -85,6 +86,7 @@ public class DetailFragment extends Fragment {
                     lottieLoading.setVisibility(View.GONE);
                     currentMovie = state.data;
                     bindMovie(state.data);
+                    checkFavoriteStatus(state.data.getId());
                     break;
                 case ERROR:
                     lottieLoading.setVisibility(View.GONE);
@@ -100,12 +102,26 @@ public class DetailFragment extends Fragment {
         btnBack.setOnClickListener(v ->
                 requireActivity().getOnBackPressedDispatcher().onBackPressed());
 
-        // Bouton watchlist
-        btnAddToWatchlist.setOnClickListener(v -> {
-            if (currentMovie != null) {
-                firestoreRepo.addMovieToWatchlist(currentMovie,
-                        unused -> Toast.makeText(getContext(), "Ajouté à ma liste ✓", Toast.LENGTH_SHORT).show(),
-                        e     -> Toast.makeText(getContext(), "Erreur : " + e.getMessage(), Toast.LENGTH_SHORT).show()
+        // Bouton favoris
+        btnAddToFavorites.setOnClickListener(v -> {
+            if (currentMovie == null) return;
+            if (isFavorite) {
+                firestoreRepo.removeMovieFromFavorites(currentMovie.getId(),
+                        unused -> {
+                            isFavorite = false;
+                            updateFavoriteButton();
+                            Toast.makeText(getContext(), "Retiré des favoris", Toast.LENGTH_SHORT).show();
+                        },
+                        e -> Toast.makeText(getContext(), "Erreur : " + e.getMessage(), Toast.LENGTH_SHORT).show()
+                );
+            } else {
+                firestoreRepo.addMovieToFavorites(currentMovie,
+                        unused -> {
+                            isFavorite = true;
+                            updateFavoriteButton();
+                            Toast.makeText(getContext(), "Ajouté aux favoris ✓", Toast.LENGTH_SHORT).show();
+                        },
+                        e -> Toast.makeText(getContext(), "Erreur : " + e.getMessage(), Toast.LENGTH_SHORT).show()
                 );
             }
         });
@@ -132,7 +148,7 @@ public class DetailFragment extends Fragment {
 
         // Bouton bookmark
         btnBookmark.setOnClickListener(v ->
-                btnAddToWatchlist.performClick()
+                btnAddToFavorites.performClick()
         );
     }
 
@@ -159,5 +175,22 @@ public class DetailFragment extends Fragment {
                 .placeholder(R.color.bg_card)
                 .centerCrop()
                 .into(imgPoster);
+    }
+
+    private void checkFavoriteStatus(String movieId) {
+        firestoreRepo.isMovieInFavorites(movieId, exists -> {
+            isFavorite = exists;
+            updateFavoriteButton();
+        });
+    }
+
+    private void updateFavoriteButton() {
+        if (isFavorite) {
+            btnAddToFavorites.setText("- Retirer des favoris");
+            btnBookmark.setImageResource(R.drawable.ic_bookmark_filled);
+        } else {
+            btnAddToFavorites.setText("+ Ajouter aux favoris");
+            btnBookmark.setImageResource(R.drawable.ic_bookmark);
+        }
     }
 }

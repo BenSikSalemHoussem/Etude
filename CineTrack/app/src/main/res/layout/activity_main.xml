@@ -17,9 +17,10 @@
         <androidx.appcompat.widget.Toolbar
             android:id="@+id/toolbar"
             android:layout_width="match_parent"
-            android:layout_height="56dp"
+            android:layout_height="86dp"
             android:background="@color/bg_secondary"
-            app:titleTextColor="@color/text_primary"/>
+            app:titleTextColor="@color/text_primary"
+            android:paddingTop="30dp"/>
 
         <!-- NavHost : contient tous les fragments -->
         <androidx.fragment.app.FragmentContainerView

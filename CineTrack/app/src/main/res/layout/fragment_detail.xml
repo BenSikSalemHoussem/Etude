@@ -219,13 +219,13 @@
                 app:lottie_autoPlay="true"
                 app:lottie_loop="true"/>
 
-            <!-- Bouton Ajouter à la liste -->
+            <!-- Bouton Ajouter aux favoris -->
             <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnAddToWatchlist"
+                android:id="@+id/btnAddToFavorites"
                 style="@style/CineTrack.Button"
                 android:layout_width="match_parent"
                 android:layout_height="52dp"
-                android:text="+ Ajouter à ma liste"/>
+                android:text="+ Ajouter aux favoris"/>
 
             <!-- Bouton Donner un avis -->
             <com.google.android.material.button.MaterialButton

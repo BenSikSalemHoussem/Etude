@@ -45,6 +45,10 @@ public class ForgotPasswordActivity extends AppCompatActivity {
         textGoToLogin.setOnClickListener(v -> finish());
     }
 
+    public void onBackPressed(View view) {
+        onBackPressed();
+    }
+
     private boolean validate(String email) {
         if (email.isEmpty() || !android.util.Patterns.EMAIL_ADDRESS.matcher(email).matches()) {
             layoutEmail.setError("Email invalide");

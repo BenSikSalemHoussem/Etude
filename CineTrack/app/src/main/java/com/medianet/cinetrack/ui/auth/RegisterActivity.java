@@ -74,6 +74,10 @@ public class RegisterActivity extends AppCompatActivity {
         });
     }
 
+    public void onBackPressed(View view) {
+        onBackPressed();
+    }
+
     private boolean validate(String name, String email, String password, String confirm) {
         boolean ok = true;
 

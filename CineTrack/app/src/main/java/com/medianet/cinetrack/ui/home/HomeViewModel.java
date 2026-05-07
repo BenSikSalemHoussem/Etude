@@ -24,4 +24,16 @@ public class HomeViewModel extends ViewModel {
         repository.getTop100Movies().observeForever(s -> moviesState.setValue(s));
         //repository.getTrendingSeries().observeForever(s -> seriesState.setValue(s));
     }
+
+    public void loadAllMostPopular() {
+        repository.getTop100Movies().observeForever(state -> {
+            if (state.status == UiState.Status.SUCCESS && state.data != null) {
+                // Limiter à 20 films
+                List<Movie> top20 = state.data.subList(0, Math.min(20, state.data.size()));
+                moviesState.setValue(UiState.success(top20));
+            } else {
+                moviesState.setValue(state);
+            }
+        });
+    }
 }
