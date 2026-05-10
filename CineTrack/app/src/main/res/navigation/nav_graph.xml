@@ -57,6 +57,11 @@
             app:destination="@id/detailFragment"/>
     </fragment>
 
+    <fragment
+        android:id="@+id/geminiChatFragment"
+        android:name="com.medianet.cinetrack.ui.chat.GeminiChatFragment"
+        android:label="CineBot"/>
+
 <!--
     <fragment
         android:id="@+id/searchFragment"

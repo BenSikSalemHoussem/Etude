@@ -7,9 +7,9 @@
         android:title="Accueil"/>
 
     <item
-        android:id="@+id/searchFragment"
+        android:id="@+id/geminiChatFragment"
         android:icon="@drawable/ic_search"
-        android:title="Recherche"/>
+        android:title="CineBot"/>
 
     <item
         android:id="@+id/watchlistFragment"

@@ -8,5 +8,5 @@ public class Constants {
     public static final String IMDB_BASE_URL = "https://imdb-top-100-movies.p.rapidapi.com/";
 
     // Gemini
-    public static final String GEMINI_API_KEY = "ta_cle_gemini_ici";
+    public static final String GEMINI_API_KEY = "AIzaSyCsAu65MorfT34qpsdRZ4xXdAvdG2izaY8";
 }

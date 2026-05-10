@@ -1,10 +1,13 @@
 package com.medianet.cinetrack.ui.movies;
 
 import android.os.Bundle;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.EditText;
 import android.widget.ImageButton;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -18,8 +21,12 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.airbnb.lottie.LottieAnimationView;
 import com.medianet.cinetrack.R;
 import com.medianet.cinetrack.adapter.MovieListAdapter;
+import com.medianet.cinetrack.data.api.model.Movie;
 import com.medianet.cinetrack.data.firebase.FirestoreRepository;
 import com.medianet.cinetrack.ui.home.HomeViewModel;
+
+import java.util.ArrayList;
+import java.util.List;
 
 public class MovieListFragment extends Fragment {
 
@@ -27,10 +34,13 @@ public class MovieListFragment extends Fragment {
     private MovieListAdapter adapter;
     private FirestoreRepository firestoreRepo;
 
+    private final List<Movie> allMovies = new ArrayList<>();
+
     private RecyclerView recyclerView;
     private LottieAnimationView lottieLoading;
     private View layoutError;
     private TextView textError, textCount;
+    private EditText editSearch;
 
     @Override
     public View onCreateView(LayoutInflater inflater, ViewGroup container, Bundle savedInstanceState) {
@@ -44,6 +54,7 @@ public class MovieListFragment extends Fragment {
         layoutError   = view.findViewById(R.id.layoutError);
         textError     = view.findViewById(R.id.textError);
         textCount     = view.findViewById(R.id.textCount);
+        editSearch    = view.findViewById(R.id.editSearch);
 
         firestoreRepo = new FirestoreRepository();
 
@@ -97,6 +108,14 @@ public class MovieListFragment extends Fragment {
                 viewModel.loadMovies()
         );
 
+        editSearch.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
+                filter(s.toString());
+            }
+            @Override public void afterTextChanged(Editable s) {}
+        });
+
         viewModel.loadMovies();
 
         // Observer
@@ -112,8 +131,9 @@ public class MovieListFragment extends Fragment {
                     lottieLoading.setVisibility(View.GONE);
                     layoutError.setVisibility(View.GONE);
                     recyclerView.setVisibility(View.VISIBLE);
-                    adapter.setMovies(state.data);
-                    textCount.setText(state.data.size() + " films");
+                    allMovies.clear();
+                    allMovies.addAll(state.data);
+                    filter(editSearch.getText().toString());
                     break;
                 case ERROR:
                     lottieLoading.setVisibility(View.GONE);
@@ -123,5 +143,17 @@ public class MovieListFragment extends Fragment {
                     break;
             }
         });
+    }
+
+    private void filter(String query) {
+        List<Movie> filtered = new ArrayList<>();
+        String q = query.trim().toLowerCase();
+        for (Movie m : allMovies) {
+            if (q.isEmpty() || m.getTitle().toLowerCase().contains(q)) {
+                filtered.add(m);
+            }
+        }
+        adapter.setMovies(filtered);
+        textCount.setText(filtered.size() + (q.isEmpty() ? " films" : " / " + allMovies.size() + " films"));
     }
 }

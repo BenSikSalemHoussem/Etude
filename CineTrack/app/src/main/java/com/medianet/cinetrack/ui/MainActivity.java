@@ -44,7 +44,7 @@ public class MainActivity extends AppCompatActivity {
         // Fragments "top level" — pas de flèche retour sur ces écrans
         AppBarConfiguration appBarConfig = new AppBarConfiguration.Builder(
                 R.id.homeFragment,
-                R.id.searchFragment,
+                R.id.geminiChatFragment,
                 R.id.watchlistFragment,
                 R.id.profileFragment,
                 R.id.aboutFragment

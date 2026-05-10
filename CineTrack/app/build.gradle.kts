@@ -73,4 +73,10 @@ dependencies {
     // --- Glide ---
     implementation ("com.github.bumptech.glide:glide:4.16.0")
     annotationProcessor ("com.github.bumptech.glide:compiler:4.16.0")
+
+    // Google AI Client SDK for Android
+    implementation("com.google.ai.client.generativeai:generativeai:0.9.0")
+
+    // Required for Java to handle asynchronous tasks (Guava)
+    implementation("com.google.guava:guava:31.0.1-android")
 }
