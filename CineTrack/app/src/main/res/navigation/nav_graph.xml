@@ -33,16 +33,35 @@
         android:id="@+id/aboutFragment"
         android:name="com.medianet.cinetrack.ui.about.AboutFragment"
         android:label="À propos"/>
+
+    <fragment
+        android:id="@+id/movieListFragment"
+        android:name="com.medianet.cinetrack.ui.movies.MovieListFragment"
+        android:label="Top Films">
+
+        <action
+            android:id="@+id/action_movieList_to_detail"
+            app:destination="@id/detailFragment"/>
+    </fragment>
+
+    <action
+        android:id="@+id/action_home_to_movieList"
+        app:destination="@id/movieListFragment"/>
+    <fragment
+        android:id="@+id/watchlistFragment"
+        android:name="com.medianet.cinetrack.ui.watchlist.WatchlistFragment"
+        android:label="Ma Liste">
+
+        <action
+            android:id="@+id/action_watchlist_to_detail"
+            app:destination="@id/detailFragment"/>
+    </fragment>
+
 <!--
     <fragment
         android:id="@+id/searchFragment"
         android:name="com.medianet.cinetrack.ui.search.SearchFragment"
         android:label="Recherche"/>
-
-    <fragment
-        android:id="@+id/watchlistFragment"
-        android:name="com.medianet.cinetrack.ui.watchlist.WatchlistFragment"
-        android:label="Ma Liste"/>
 
     <fragment
         android:id="@+id/statsFragment"

@@ -3,11 +3,16 @@ package com.medianet.cinetrack.data.firebase;
 import com.google.android.gms.tasks.OnFailureListener;
 import com.google.android.gms.tasks.OnSuccessListener;
 import com.google.firebase.auth.FirebaseAuth;
+import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.medianet.cinetrack.data.api.model.Movie;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Consumer;
 
 public class FirestoreRepository {
@@ -77,5 +82,34 @@ public class FirestoreRepository {
                 .get()
                 .addOnSuccessListener(doc -> callback.accept(doc.exists()))
                 .addOnFailureListener(e -> callback.accept(false));
+    }
+
+    public void getFavoriteIds(Consumer<Set<String>> callback) {
+        db.collection("users").document(userId)
+                .collection("favorites")
+                .get()
+                .addOnSuccessListener(query -> {
+                    Set<String> ids = new HashSet<>();
+                    for (DocumentSnapshot doc : query.getDocuments()) {
+                        ids.add(doc.getId());
+                    }
+                    callback.accept(ids);
+                })
+                .addOnFailureListener(e -> callback.accept(new HashSet<>()));
+    }
+
+    public void getFavorites(Consumer<List<Movie>> onSuccess, OnFailureListener onFailure) {
+        db.collection("users").document(userId)
+                .collection("favorites")
+                .get()
+                .addOnSuccessListener(query -> {
+                    List<Movie> list = new ArrayList<>();
+                    for (DocumentSnapshot doc : query.getDocuments()) {
+                        Movie movie = doc.toObject(Movie.class);
+                        if (movie != null) list.add(movie);
+                    }
+                    onSuccess.accept(list);
+                })
+                .addOnFailureListener(onFailure);
     }
 }

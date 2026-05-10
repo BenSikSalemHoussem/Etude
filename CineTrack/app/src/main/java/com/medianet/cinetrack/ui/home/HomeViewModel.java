@@ -15,15 +15,26 @@ public class HomeViewModel extends ViewModel {
     private final MovieRepository repository = new MovieRepository();
 
     private final MutableLiveData<UiState<List<Movie>>> moviesState = new MutableLiveData<>();
+    //private final MutableLiveData<UiState<List<Movie>>> allMoviesState = new MutableLiveData<>();
     private final MutableLiveData<UiState<List<Movie>>> seriesState = new MutableLiveData<>();
 
     public LiveData<UiState<List<Movie>>> getMoviesState() { return moviesState; }
     public LiveData<UiState<List<Movie>>> getSeriesState() { return seriesState; }
 
-    public void loadAll() {
+    /*public void loadAll() {
         repository.getTop100Movies().observeForever(s -> moviesState.setValue(s));
         //repository.getTrendingSeries().observeForever(s -> seriesState.setValue(s));
     }
+
+    // Appelé depuis MovieListFragment — top 100
+    public void loadAll() {
+        if (allMoviesState.getValue() != null &&
+                allMoviesState.getValue().status == UiState.Status.SUCCESS) {
+            return; // déjà chargé
+        }
+        repository.getTop100Movies().observeForever(state ->
+                allMoviesState.setValue(state));
+    }*/
 
     public void loadAllMostPopular() {
         repository.getTop100Movies().observeForever(state -> {
@@ -36,4 +47,5 @@ public class HomeViewModel extends ViewModel {
             }
         });
     }
+
 }

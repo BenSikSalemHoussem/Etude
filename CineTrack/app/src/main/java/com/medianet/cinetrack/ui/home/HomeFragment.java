@@ -43,10 +43,10 @@ public class HomeFragment extends Fragment {
         textErrorMovies   = view.findViewById(R.id.textErrorMovies);
         textErrorSeries   = view.findViewById(R.id.textErrorSeries);
 
-        /*view.findViewById(R.id.textSeeAllMovies).setOnClickListener(v -> {
+        view.findViewById(R.id.textSeeAllMovies).setOnClickListener(v -> {
             Navigation.findNavController(requireView())
                     .navigate(R.id.action_home_to_movieList);
-        });*/
+        });
 
         moviesAdapter = new MovieAdapter(movie -> navigateToDetail(movie));
         seriesAdapter = new MovieAdapter(movie -> navigateToDetail(movie));
