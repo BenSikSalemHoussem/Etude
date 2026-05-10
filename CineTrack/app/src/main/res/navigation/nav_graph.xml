@@ -62,25 +62,4 @@
         android:name="com.medianet.cinetrack.ui.chat.GeminiChatFragment"
         android:label="CineBot"/>
 
-<!--
-    <fragment
-        android:id="@+id/searchFragment"
-        android:name="com.medianet.cinetrack.ui.search.SearchFragment"
-        android:label="Recherche"/>
-
-    <fragment
-        android:id="@+id/statsFragment"
-        android:name="com.medianet.cinetrack.ui.stats.StatsFragment"
-        android:label="Statistiques"/>
-
-    <fragment
-        android:id="@+id/settingsFragment"
-        android:name="com.medianet.cinetrack.ui.settings.SettingsFragment"
-        android:label="Paramètres"/>
-
-    <fragment
-        android:id="@+id/notificationsFragment"
-        android:name="com.medianet.cinetrack.ui.notifications.NotificationsFragment"
-        android:label="Notifications"/>
--->
 </navigation>

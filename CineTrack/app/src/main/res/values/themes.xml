@@ -15,6 +15,9 @@
         <item name="android:statusBarColor">@color/bg_primary</item>
         <item name="android:navigationBarColor">@color/bg_primary</item>
 
+        <!-- Toolbar back arrow white -->
+        <item name="colorControlNormal">@color/white</item>
+
         <!-- TextInputLayout global style -->
         <item name="textInputStyle">@style/CineTrack.TextInputLayout</item>
     </style>
