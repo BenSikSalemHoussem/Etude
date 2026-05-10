@@ -99,7 +99,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Films vus"
+                    android:text="Favoris"
                     android:textColor="@color/text_secondary"
                     android:textSize="11sp"
                     android:layout_marginTop="2dp"/>
@@ -126,7 +126,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Watchlist"
+                    android:text="Trailers vus"
                     android:textColor="@color/text_secondary"
                     android:textSize="11sp"
                     android:layout_marginTop="2dp"/>

@@ -126,11 +126,12 @@ public class DetailFragment extends Fragment {
             }
         });
 
-        // Bouton trailer
+        // Bouton trailer — ouvre le trailer et ajoute automatiquement à la watchlist
         btnTrailer.setOnClickListener(v -> {
             if (currentMovie != null && currentMovie.getTrailer() != null) {
                 startActivity(new Intent(Intent.ACTION_VIEW,
                         Uri.parse(currentMovie.getTrailer())));
+                firestoreRepo.addMovieToWatchlist(currentMovie, unused -> {}, e -> {});
             } else {
                 Toast.makeText(getContext(), "Trailer non disponible", Toast.LENGTH_SHORT).show();
             }
@@ -157,16 +158,22 @@ public class DetailFragment extends Fragment {
         textYear.setText(movie.getYear());
         textRating.setText("★ " + movie.getRating());
         textDescription.setText(movie.getDescription());
-        //textDirector.setText(movie.getDirector());
 
-        // Genre (premier de la liste)
+        // Genres (tous, séparés par un point médian)
         if (movie.getGenre() != null && !movie.getGenre().isEmpty()) {
-            textGenre.setText(movie.getGenre().get(0));
+            textGenre.setText(android.text.TextUtils.join(" · ", movie.getGenre()));
         }
 
-        // Casting
-        if (movie.getCast() != null) {
-            castAdapter.setCast(movie.getCast());
+        // Réalisateur (liste → jointure)
+        if (movie.getDirector() != null && !movie.getDirector().isEmpty()) {
+            textDirector.setText(android.text.TextUtils.join(", ", movie.getDirector()));
+        } else {
+            textDirector.setText("Non disponible");
+        }
+
+        // Scénaristes (l'API ne fournit pas de casting — on affiche les writers)
+        if (movie.getWriters() != null && !movie.getWriters().isEmpty()) {
+            castAdapter.setCast(movie.getWriters());
         }
 
         // Poster

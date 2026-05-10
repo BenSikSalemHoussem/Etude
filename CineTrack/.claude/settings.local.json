@@ -1,7 +1,10 @@
 {
   "permissions": {
     "allow": [
-      "Bash(xargs cat -n)"
+      "Bash(xargs cat -n)",
+      "Bash(xargs cat)",
+      "Bash(curl -s --max-time 10 https://imdb-top-100-movies.p.rapidapi.com/top1 -H 'X-RapidAPI-Key: 6bd16effc2msh626a36d0ce917edp11252cjsn0e4fb79fef17' -H 'X-RapidAPI-Host: imdb-top-100-movies.p.rapidapi.com')",
+      "Bash(python3 -m json.tool)"
     ]
   }
 }

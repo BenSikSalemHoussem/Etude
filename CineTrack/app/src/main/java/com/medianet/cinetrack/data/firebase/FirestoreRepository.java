@@ -37,11 +37,38 @@ public class FirestoreRepository {
         data.put("year",        movie.getYear());
         data.put("description", movie.getDescription());
         //data.put("director",    movie.getDirector());
+        data.put("genre",       movie.getGenre());
 
         db.collection("users").document(userId)
                 .collection("watchlist").document(movie.getId())
                 .set(data)
                 .addOnSuccessListener(onSuccess)
+                .addOnFailureListener(onFailure);
+    }
+
+    public void removeMovieFromWatchlist(String movieId,
+            OnSuccessListener<Void> onSuccess,
+            OnFailureListener onFailure) {
+
+        db.collection("users").document(userId)
+                .collection("watchlist").document(movieId)
+                .delete()
+                .addOnSuccessListener(onSuccess)
+                .addOnFailureListener(onFailure);
+    }
+
+    public void getWatchlist(Consumer<List<Movie>> onSuccess, OnFailureListener onFailure) {
+        db.collection("users").document(userId)
+                .collection("watchlist")
+                .get()
+                .addOnSuccessListener(query -> {
+                    List<Movie> list = new ArrayList<>();
+                    for (DocumentSnapshot doc : query.getDocuments()) {
+                        Movie movie = doc.toObject(Movie.class);
+                        if (movie != null) list.add(movie);
+                    }
+                    onSuccess.accept(list);
+                })
                 .addOnFailureListener(onFailure);
     }
 
@@ -56,7 +83,7 @@ public class FirestoreRepository {
         data.put("rating",      movie.getRating());
         data.put("year",        movie.getYear());
         data.put("description", movie.getDescription());
-        //data.put("director",    movie.getDirector());
+        data.put("genre",       movie.getGenre());
 
         db.collection("users").document(userId)
                 .collection("favorites").document(movie.getId())

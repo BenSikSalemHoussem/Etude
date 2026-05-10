@@ -48,24 +48,27 @@ public class ProfileViewModel extends ViewModel {
 
         int[] counts = {0, 0, 0};
 
-        // Watchlist count
-        db.collection("users").document(uid).collection("watchlist")
+        // Favorites count
+        db.collection("users").document(uid).collection("favorites")
                 .get().addOnSuccessListener(snap -> {
-                    counts[1] = snap.size();
+                    counts[0] = snap.size();
 
-                    // Reviews count
-                    db.collection("users").document(uid).collection("reviews")
+                    // Watchlist count (trailers ouverts)
+                    db.collection("users").document(uid).collection("watchlist")
                             .get().addOnSuccessListener(snap2 -> {
-                                counts[2] = snap2.size();
+                                counts[1] = snap2.size();
 
-                                // Films vus (watchlist marqués comme vus)
-                                db.collection("users").document(uid).collection("watched")
+                                // Reviews count
+                                db.collection("users").document(uid).collection("reviews")
                                         .get().addOnSuccessListener(snap3 -> {
-                                            counts[0] = snap3.size();
+                                            counts[2] = snap3.size();
                                             statsState.setValue(counts);
-                                        });
-                            });
-                });
+                                        })
+                                        .addOnFailureListener(e -> statsState.setValue(counts));
+                            })
+                            .addOnFailureListener(e -> statsState.setValue(counts));
+                })
+                .addOnFailureListener(e -> statsState.setValue(counts));
     }
 
     public void sendPasswordReset() {
