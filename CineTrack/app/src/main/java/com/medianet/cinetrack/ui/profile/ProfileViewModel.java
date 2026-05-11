@@ -58,8 +58,8 @@ public class ProfileViewModel extends ViewModel {
                             .get().addOnSuccessListener(snap2 -> {
                                 counts[1] = snap2.size();
 
-                                // Reviews count
-                                db.collection("users").document(uid).collection("reviews")
+                                // TV show favorites count
+                                db.collection("users").document(uid).collection("tvFavorites")
                                         .get().addOnSuccessListener(snap3 -> {
                                             counts[2] = snap3.size();
                                             statsState.setValue(counts);

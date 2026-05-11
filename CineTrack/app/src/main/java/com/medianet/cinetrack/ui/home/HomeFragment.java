@@ -4,30 +4,31 @@ import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.navigation.Navigation;
 import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
 
+import com.airbnb.lottie.LottieAnimationView;
 import com.medianet.cinetrack.R;
 import com.medianet.cinetrack.adapter.MovieAdapter;
+import com.medianet.cinetrack.adapter.TvShowAdapter;
 import com.medianet.cinetrack.data.api.model.Movie;
-
-import android.widget.TextView;
-import android.widget.Toast;
-import androidx.recyclerview.widget.RecyclerView;
-import com.airbnb.lottie.LottieAnimationView;
+import com.medianet.cinetrack.data.api.model.TvShow;
 
 public class HomeFragment extends Fragment {
 
     private HomeViewModel viewModel;
-    private MovieAdapter moviesAdapter;
-    private MovieAdapter seriesAdapter;
+    private MovieAdapter  moviesAdapter;
+    private TvShowAdapter seriesAdapter;
 
-    private RecyclerView recyclerMovies, recyclerSeries;
+    private RecyclerView        recyclerMovies, recyclerSeries;
     private LottieAnimationView lottieMovies, lottieSeries;
-    private TextView textErrorMovies, textErrorSeries;
+    private TextView            textErrorMovies, textErrorSeries;
 
     @Override
     public View onCreateView(LayoutInflater inflater, ViewGroup container, Bundle savedInstanceState) {
@@ -36,20 +37,23 @@ public class HomeFragment extends Fragment {
 
     @Override
     public void onViewCreated(View view, Bundle savedInstanceState) {
-        recyclerMovies    = view.findViewById(R.id.recyclerMovies);
-        recyclerSeries    = view.findViewById(R.id.recyclerSeries);
-        lottieMovies      = view.findViewById(R.id.lottieMovies);
-        lottieSeries      = view.findViewById(R.id.lottieSeries);
-        textErrorMovies   = view.findViewById(R.id.textErrorMovies);
-        textErrorSeries   = view.findViewById(R.id.textErrorSeries);
+        recyclerMovies  = view.findViewById(R.id.recyclerMovies);
+        recyclerSeries  = view.findViewById(R.id.recyclerSeries);
+        lottieMovies    = view.findViewById(R.id.lottieMovies);
+        lottieSeries    = view.findViewById(R.id.lottieSeries);
+        textErrorMovies = view.findViewById(R.id.textErrorMovies);
+        textErrorSeries = view.findViewById(R.id.textErrorSeries);
 
-        view.findViewById(R.id.textSeeAllMovies).setOnClickListener(v -> {
-            Navigation.findNavController(requireView())
-                    .navigate(R.id.action_home_to_movieList);
-        });
+        view.findViewById(R.id.textSeeAllMovies).setOnClickListener(v ->
+                Navigation.findNavController(requireView())
+                        .navigate(R.id.action_home_to_movieList));
 
-        moviesAdapter = new MovieAdapter(movie -> navigateToDetail(movie));
-        seriesAdapter = new MovieAdapter(movie -> navigateToDetail(movie));
+        view.findViewById(R.id.textSeeAllSeries).setOnClickListener(v ->
+                Navigation.findNavController(requireView())
+                        .navigate(R.id.action_home_to_tvShowList));
+
+        moviesAdapter = new MovieAdapter(this::navigateToMovieDetail);
+        seriesAdapter = new TvShowAdapter(this::navigateToTvShowDetail);
 
         recyclerMovies.setLayoutManager(new LinearLayoutManager(getContext(), LinearLayoutManager.HORIZONTAL, false));
         recyclerSeries.setLayoutManager(new LinearLayoutManager(getContext(), LinearLayoutManager.HORIZONTAL, false));
@@ -88,7 +92,7 @@ public class HomeFragment extends Fragment {
                 case SUCCESS:
                     lottieSeries.setVisibility(View.GONE);
                     recyclerSeries.setVisibility(View.VISIBLE);
-                    seriesAdapter.setMovies(state.data);
+                    seriesAdapter.setShows(state.data);
                     break;
                 case ERROR:
                     lottieSeries.setVisibility(View.GONE);
@@ -98,15 +102,21 @@ public class HomeFragment extends Fragment {
             }
         });
 
-        //viewModel.loadAll();
         viewModel.loadAllMostPopular();
     }
 
-    private void navigateToDetail(Movie movie) {
+    private void navigateToMovieDetail(Movie movie) {
         Bundle args = new Bundle();
         args.putString("movieId", movie.getId());
         Navigation.findNavController(requireView())
                 .navigate(R.id.action_home_to_detail, args);
         Toast.makeText(getContext(), movie.getDisplayTitle(), Toast.LENGTH_SHORT).show();
+    }
+
+    private void navigateToTvShowDetail(TvShow show) {
+        Bundle args = new Bundle();
+        args.putString("tvShowId", show.getId());
+        Navigation.findNavController(requireView())
+                .navigate(R.id.action_home_to_tvShowDetail, args);
     }
 }
