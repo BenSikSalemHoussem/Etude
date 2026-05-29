@@ -7,6 +7,7 @@
         <package android:name="com.android.vending" />
     </queries>-->
 
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES"/>
 
@@ -43,6 +44,31 @@
         <activity
             android:name=".ui.MainActivity"
             android:exported="false" />
+
+        <!-- Service FCM -->
+        <service
+            android:name=".data.api.CineFirebaseMessagingService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT"/>
+            </intent-filter>
+        </service>
+
+        <!-- Channel par défaut FCM -->
+        <!--<meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="cinetrack_channel"/>-->
+
+        <!-- Icône par défaut -->
+        <!--<meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@drawable/ic_notification"/>-->
+
+        <!-- Couleur par défaut -->
+        <!--<meta-data
+            android:name="com.google.firebase.messaging.default_notification_color"
+            android:resource="@color/cyan"/>-->
+
     </application>
 
 </manifest>
