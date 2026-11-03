@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Create Blog Post</title>
+    <link rel="stylesheet" href="https://path/to/your/css/styles.css">  <!-- inclure le CSS si besoin -->
+</head>
+<body>
+    <h1>Create Blog Post</h1>
+    <form method="post">
+        {% csrf_token %}
+        
+        {{ form.as_p }} 
+
+        <button type="submit">Save</button>
+    </form>
+    <a href="{% url 'Posts:listhtml' %}">Back to Blog List</a>
+</body>
+</html>

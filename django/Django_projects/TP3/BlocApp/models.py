@@ -11,3 +11,4 @@ class BlogPost(models.Model):
     content = models.TextField()
     author = models.ForeignKey(Author, on_delete= models.CASCADE)
     created_on = models.DateTimeField(blank=True, null=True)
+
