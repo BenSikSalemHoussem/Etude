@@ -40,11 +40,14 @@ def outil(nom: str) -> str:
 
 def lancer(cmd: list[str], sortie: Path | None = None, env: dict | None = None, timeout: int = 1800) -> int:
     print("  $", " ".join(str(c) for c in cmd), flush=True)
-    resultat = subprocess.run(cmd, cwd=RACINE, env={**os.environ, **(env or {})}, capture_output=True,
-                              text=True, timeout=timeout)
+    resultat = subprocess.run(
+        cmd, cwd=RACINE, env={**os.environ, **(env or {})}, capture_output=True, text=True, timeout=timeout
+    )
     if sortie:
         sortie.parent.mkdir(parents=True, exist_ok=True)
-        sortie.write_text(resultat.stdout + ("\n" + resultat.stderr if resultat.stderr else ""), encoding="utf-8")
+        sortie.write_text(
+            resultat.stdout + ("\n" + resultat.stderr if resultat.stderr else ""), encoding="utf-8"
+        )
     return resultat.returncode
 
 
@@ -63,11 +66,21 @@ def junit(fichier: Path) -> dict:
     return total
 
 
-def pytest_couche(chemins: list[str], dossier: Path, nom: str, extra: list[str] | None = None,
-                  env: dict | None = None) -> dict:
+def pytest_couche(
+    chemins: list[str], dossier: Path, nom: str, extra: list[str] | None = None, env: dict | None = None
+) -> dict:
     dossier.mkdir(parents=True, exist_ok=True)
-    cmd = [PY, "-m", "pytest", *chemins, f"--junitxml={dossier / f'{nom}.xml'}",
-           f"--html={dossier / f'{nom}.html'}", "--self-contained-html", "-q", *(extra or [])]
+    cmd = [
+        PY,
+        "-m",
+        "pytest",
+        *chemins,
+        f"--junitxml={dossier / f'{nom}.xml'}",
+        f"--html={dossier / f'{nom}.html'}",
+        "--self-contained-html",
+        "-q",
+        *(extra or []),
+    ]
     code = lancer(cmd, dossier / f"{nom}.txt", env=env)
     return {"code": code, **junit(dossier / f"{nom}.xml")}
 
@@ -88,8 +101,13 @@ class Serveur:
             if s.connect_ex(("127.0.0.1", self.port)) == 0:
                 raise RuntimeError(f"Le port {self.port} est déjà utilisé")
         lancer([PY, "-m", "scripts.seed", "--livres", str(self.nb_livres)], env=self.env)
-        self.process = subprocess.Popen([PY, "-m", "app"], cwd=RACINE, env={**os.environ, **self.env},
-                                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self.process = subprocess.Popen(
+            [PY, "-m", "app"],
+            cwd=RACINE,
+            env={**os.environ, **self.env},
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
         fin = time.time() + 30
         while time.time() < fin:
             try:
@@ -112,9 +130,18 @@ class Serveur:
 
 def etape_tests(d: Path, _):
     dossier = d / "tests"
-    res = pytest_couche(["tests/unit", "tests/integration"], dossier, "unitaires_integration", [
-        "--cov=app", f"--cov-report=html:{dossier / 'couverture'}", f"--cov-report=xml:{dossier / 'couverture.xml'}",
-        f"--cov-report=json:{dossier / 'couverture.json'}", "--cov-report=term"])
+    res = pytest_couche(
+        ["tests/unit", "tests/integration"],
+        dossier,
+        "unitaires_integration",
+        [
+            "--cov=app",
+            f"--cov-report=html:{dossier / 'couverture'}",
+            f"--cov-report=xml:{dossier / 'couverture.xml'}",
+            f"--cov-report=json:{dossier / 'couverture.json'}",
+            "--cov-report=term",
+        ],
+    )
     cov = json.loads((dossier / "couverture.json").read_text())["totals"]
     res["couverture_lignes"] = round(cov["percent_covered"], 1)
     res["couverture_branches"] = round(100 * cov["covered_branches"] / max(cov["num_branches"], 1), 1)
@@ -138,28 +165,44 @@ def etape_sast(d: Path, _):
     par_gravite = {"HIGH": 0, "MEDIUM": 0, "LOW": 0}
     for r in donnees["results"]:
         par_gravite[r["issue_severity"]] += 1
-    return {"alertes": len(donnees["results"]), **par_gravite,
-            "regles": sorted({r["test_id"] for r in donnees["results"]}),
-            "lignes_analysees": donnees["metrics"]["_totals"]["loc"]}
+    return {
+        "alertes": len(donnees["results"]),
+        **par_gravite,
+        "regles": sorted({r["test_id"] for r in donnees["results"]}),
+        "lignes_analysees": donnees["metrics"]["_totals"]["loc"],
+    }
 
 
 def etape_sca(d: Path, _):
     dossier = d / "sca"
     dossier.mkdir(parents=True, exist_ok=True)
-    lancer([outil("pip-audit"), "-r", "requirements.txt", "-f", "json", "-o", str(dossier / "pip-audit.json")])
+    lancer(
+        [outil("pip-audit"), "-r", "requirements.txt", "-f", "json", "-o", str(dossier / "pip-audit.json")]
+    )
     lancer([outil("pip-audit"), "-r", "requirements.txt", "--desc", "on"], dossier / "pip-audit.txt")
     donnees = json.loads((dossier / "pip-audit.json").read_text())
-    vulns = [(dep["name"], dep["version"], v["id"]) for dep in donnees["dependencies"] for v in dep.get("vulns", [])]
-    return {"dependances": len(donnees["dependencies"]), "vulnerabilites": len(vulns),
-            "paquets_vulnerables": sorted({f"{n}=={v}" for n, v, _ in vulns})}
+    vulns = [
+        (dep["name"], dep["version"], v["id"])
+        for dep in donnees["dependencies"]
+        for v in dep.get("vulns", [])
+    ]
+    return {
+        "dependances": len(donnees["dependencies"]),
+        "vulnerabilites": len(vulns),
+        "paquets_vulnerables": sorted({f"{n}=={v}" for n, v, _ in vulns}),
+    }
 
 
 def etape_qualite(d: Path, _):
     dossier = d / "qualite"
-    code_ruff = lancer([outil("ruff"), "check", "app", "scripts", "--output-format", "concise",
-                        "--no-cache"], dossier / "ruff.txt")
-    lancer([outil("ruff"), "check", "app", "scripts", "--output-format", "json", "--no-cache"],
-           dossier / "ruff.json")
+    code_ruff = lancer(
+        [outil("ruff"), "check", "app", "scripts", "--output-format", "concise", "--no-cache"],
+        dossier / "ruff.txt",
+    )
+    lancer(
+        [outil("ruff"), "check", "app", "scripts", "--output-format", "json", "--no-cache"],
+        dossier / "ruff.json",
+    )
     lancer([outil("radon"), "cc", "app", "-s", "-a"], dossier / "radon_complexite.txt")
     lancer([outil("radon"), "mi", "app", "-s"], dossier / "radon_maintenabilite.txt")
     lancer([outil("radon"), "cc", "app", "-j"], dossier / "radon_cc.json")
@@ -168,23 +211,47 @@ def etape_qualite(d: Path, _):
         nb_ruff = len(json.loads(ruff_json[: ruff_json.rindex("]") + 1]))
     except ValueError:
         nb_ruff = None
-    blocs = [b for f in json.loads((dossier / "radon_cc.json").read_text()).values() if isinstance(f, list) for b in f]
+    blocs = [
+        b
+        for f in json.loads((dossier / "radon_cc.json").read_text()).values()
+        if isinstance(f, list)
+        for b in f
+    ]
     complexites = [b["complexity"] for b in blocs]
-    return {"code_ruff": code_ruff, "alertes_ruff": nb_ruff,
-            "complexite_moyenne": round(sum(complexites) / len(complexites), 2),
-            "complexite_max": max(complexites),
-            "fonctions_complexite_sup_10": sorted(f"{b['name']} ({b['complexity']})" for b in blocs if b["complexity"] > 10)}
+    return {
+        "code_ruff": code_ruff,
+        "alertes_ruff": nb_ruff,
+        "complexite_moyenne": round(sum(complexites) / len(complexites), 2),
+        "complexite_max": max(complexites),
+        "fonctions_complexite_sup_10": sorted(
+            f"{b['name']} ({b['complexity']})" for b in blocs if b["complexity"] > 10
+        ),
+    }
 
 
 def etape_dast(d: Path, srv: "Serveur"):
     dossier = d / "dast"
     dossier.mkdir(parents=True, exist_ok=True)
-    lancer([PY, "-m", "scripts.verifications_dast", "--url", srv.url, "--sortie",
-            str(dossier / "verifications_D01_D10.md"), "--json", str(dossier / "verifications.json")],
-           dossier / "verifications.txt")
+    lancer(
+        [
+            PY,
+            "-m",
+            "scripts.verifications_dast",
+            "--url",
+            srv.url,
+            "--sortie",
+            str(dossier / "verifications_D01_D10.md"),
+            "--json",
+            str(dossier / "verifications.json"),
+        ],
+        dossier / "verifications.txt",
+    )
     res = json.loads((dossier / "verifications.json").read_text())
-    return {"conformes": sum(r["conforme"] for r in res), "total": len(res),
-            "non_conformes": [r["id"] for r in res if not r["conforme"]]}
+    return {
+        "conformes": sum(r["conforme"] for r in res),
+        "total": len(res),
+        "non_conformes": [r["id"] for r in res if not r["conforme"]],
+    }
 
 
 def etape_zap(d: Path, _):
@@ -196,9 +263,32 @@ def etape_zap(d: Path, _):
     with Serveur(8010, 40) as srv_zap:
         cible = srv_zap.url.replace("127.0.0.1", "host.docker.internal")
         os.chmod(dossier, 0o777)
-        code = lancer([DOCKER, "run", "--rm", "-v", f"{dossier}:/zap/wrk:rw", "ghcr.io/zaproxy/zaproxy:stable",
-                       "zap-full-scan.py", "-t", cible, "-m", "2", "-T", "20", "-r", "zap.html", "-J", "zap.json",
-                       "-w", "zap.md", "-I"], dossier / "zap_console.txt", timeout=3600)
+        code = lancer(
+            [
+                DOCKER,
+                "run",
+                "--rm",
+                "-v",
+                f"{dossier}:/zap/wrk:rw",
+                "ghcr.io/zaproxy/zaproxy:stable",
+                "zap-full-scan.py",
+                "-t",
+                cible,
+                "-m",
+                "2",
+                "-T",
+                "20",
+                "-r",
+                "zap.html",
+                "-J",
+                "zap.json",
+                "-w",
+                "zap.md",
+                "-I",
+            ],
+            dossier / "zap_console.txt",
+            timeout=3600,
+        )
     if not (dossier / "zap.json").exists():
         return {"statut": "ÉCHEC", "code": code}
     alertes = [a for site in json.loads((dossier / "zap.json").read_text())["site"] for a in site["alerts"]]
@@ -206,8 +296,12 @@ def etape_zap(d: Path, _):
     par_risque = {v: 0 for v in noms.values()}
     for a in alertes:
         par_risque[noms[a["riskcode"]]] += 1
-    return {"statut": "EXÉCUTÉ", "alertes": len(alertes), **par_risque,
-            "liste": sorted(f"[{noms[a['riskcode']]}] {a['alert']}" for a in alertes)}
+    return {
+        "statut": "EXÉCUTÉ",
+        "alertes": len(alertes),
+        **par_risque,
+        "liste": sorted(f"[{noms[a['riskcode']]}] {a['alert']}" for a in alertes),
+    }
 
 
 def etape_api(d: Path, srv: "Serveur"):
@@ -216,44 +310,103 @@ def etape_api(d: Path, srv: "Serveur"):
     npx = shutil.which("npx")
     if not npx:
         return {"statut": "NON EXÉCUTÉ", "raison": "Node.js/npx absent"}
-    lancer([npx, "-y", "-p", "newman@6", "-p", "newman-reporter-htmlextra", "newman", "run",
-            "tests/api/bibliotech.postman_collection.json", "--env-var", f"baseUrl={srv.url}",
-            "-r", "cli,junit,htmlextra,json", "--reporter-junit-export", str(dossier / "newman.xml"),
-            "--reporter-htmlextra-export", str(dossier / "newman.html"),
-            "--reporter-json-export", str(dossier / "newman.json"), "--color", "off"],
-           dossier / "newman.txt", timeout=600)
+    lancer(
+        [
+            npx,
+            "-y",
+            "-p",
+            "newman@6",
+            "-p",
+            "newman-reporter-htmlextra",
+            "newman",
+            "run",
+            "tests/api/bibliotech.postman_collection.json",
+            "--env-var",
+            f"baseUrl={srv.url}",
+            "-r",
+            "cli,junit,htmlextra,json",
+            "--reporter-junit-export",
+            str(dossier / "newman.xml"),
+            "--reporter-htmlextra-export",
+            str(dossier / "newman.html"),
+            "--reporter-json-export",
+            str(dossier / "newman.json"),
+            "--color",
+            "off",
+        ],
+        dossier / "newman.txt",
+        timeout=600,
+    )
     stats = json.loads((dossier / "newman.json").read_text())["run"]["stats"]
-    return {"requetes": stats["requests"]["total"], "assertions": stats["assertions"]["total"],
-            "assertions_echouees": stats["assertions"]["failed"]}
+    return {
+        "requetes": stats["requests"]["total"],
+        "assertions": stats["assertions"]["total"],
+        "assertions_echouees": stats["assertions"]["failed"],
+    }
 
 
 def etape_e2e(d: Path, srv: "Serveur"):
-    return pytest_couche(["tests/e2e"], d / "e2e", "tests_e2e",
-                         env={"BASE_URL": srv.url, "RAPPORT_E2E": str(d / "e2e")})
+    return pytest_couche(
+        ["tests/e2e"], d / "e2e", "tests_e2e", env={"BASE_URL": srv.url, "RAPPORT_E2E": str(d / "e2e")}
+    )
 
 
 def etape_perf(d: Path, srv: "Serveur"):
     dossier = d / "perf"
     dossier.mkdir(parents=True, exist_ok=True)
-    lancer([outil("locust"), "-f", "tests/perf/locustfile.py", "--headless", "-u", "20", "-r", "5", "-t", "60s",
-            "--host", srv.url, "--csv", str(dossier / "locust"), "--html", str(dossier / "locust.html"),
-            "--only-summary"], dossier / "locust.txt", timeout=300)
+    # LOCUST permet d'utiliser le générateur de charge d'un autre environnement :
+    # Locust exige urllib3 >= 2, incompatible avec la dépendance vulnérable figée en v1.0.
+    lancer(
+        [
+            os.environ.get("LOCUST", outil("locust")),
+            "-f",
+            "tests/perf/locustfile.py",
+            "--headless",
+            "-u",
+            "20",
+            "-r",
+            "5",
+            "-t",
+            "60s",
+            "--host",
+            srv.url,
+            "--csv",
+            str(dossier / "locust"),
+            "--html",
+            str(dossier / "locust.html"),
+            "--only-summary",
+        ],
+        dossier / "locust.txt",
+        timeout=300,
+    )
     lignes = list(csv.DictReader(open(dossier / "locust_stats.csv", encoding="utf-8")))
     par_route = {}
-    for l in lignes:
-        if l["Name"] == "Aggregated":
+    for ligne in lignes:
+        if ligne["Name"] == "Aggregated":
             continue
-        par_route[l["Name"]] = {"requetes": int(l["Request Count"]), "echecs": int(l["Failure Count"]),
-                                "mediane_ms": float(l["50%"]), "p95_ms": float(l["95%"]),
-                                "moyenne_ms": round(float(l["Average Response Time"]), 1)}
+        par_route[ligne["Name"]] = {
+            "requetes": int(ligne["Request Count"]),
+            "echecs": int(ligne["Failure Count"]),
+            "mediane_ms": float(ligne["50%"]),
+            "p95_ms": float(ligne["95%"]),
+            "moyenne_ms": round(float(ligne["Average Response Time"]), 1),
+        }
     conso = [v for k, v in par_route.items() if "connexion" not in k]
     total = sum(v["requetes"] for v in conso)
     p95_max = max(v["p95_ms"] for v in conso)
-    agg = next(l for l in lignes if l["Name"] == "Aggregated")
-    return {"utilisateurs": 20, "duree_s": 60, "requetes": int(agg["Request Count"]),
-            "debit_req_s": round(float(agg["Requests/s"]), 1), "echecs": int(agg["Failure Count"]),
-            "p95_global_ms": float(agg["95%"]), "p95_max_consultation_ms": p95_max,
-            "requetes_consultation": total, "exigence_p95_500ms": p95_max < 500, "par_route": par_route}
+    agg = next(x for x in lignes if x["Name"] == "Aggregated")
+    return {
+        "utilisateurs": 20,
+        "duree_s": 60,
+        "requetes": int(agg["Request Count"]),
+        "debit_req_s": round(float(agg["Requests/s"]), 1),
+        "echecs": int(agg["Failure Count"]),
+        "p95_global_ms": float(agg["95%"]),
+        "p95_max_consultation_ms": p95_max,
+        "requetes_consultation": total,
+        "exigence_p95_500ms": p95_max < 500,
+        "par_route": par_route,
+    }
 
 
 FONCTIONS = {n: globals()[f"etape_{n}"] for n in ETAPES}
@@ -262,12 +415,16 @@ AVEC_SERVEUR = {"dast", "api", "e2e", "perf"}
 
 def ecrire_resume(d: Path, phase: str, resultats: dict) -> None:
     contexte = {
-        "phase": phase, "date": datetime.now().isoformat(timespec="seconds"),
-        "commit": subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=RACINE, capture_output=True,
-                                 text=True).stdout.strip(),
-        "tag": subprocess.run(["git", "describe", "--tags", "--always"], cwd=RACINE, capture_output=True,
-                              text=True).stdout.strip(),
-        "python": platform.python_version(), "systeme": f"{platform.system()} {platform.release()}",
+        "phase": phase,
+        "date": datetime.now().isoformat(timespec="seconds"),
+        "commit": subprocess.run(
+            ["git", "rev-parse", "--short", "HEAD"], cwd=RACINE, capture_output=True, text=True
+        ).stdout.strip(),
+        "tag": subprocess.run(
+            ["git", "describe", "--tags", "--always"], cwd=RACINE, capture_output=True, text=True
+        ).stdout.strip(),
+        "python": platform.python_version(),
+        "systeme": f"{platform.system()} {platform.release()}",
     }
     ancien = json.loads((d / "resume.json").read_text()) if (d / "resume.json").exists() else {}
     ancien.setdefault("resultats", {}).update(resultats)

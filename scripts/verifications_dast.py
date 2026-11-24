@@ -34,7 +34,9 @@ def d03(c):
 
 
 def d04(c):
-    r = c.get("/api/livres", params={"q": "zzz') UNION SELECT id, email, mot_de_passe_hash, 0 FROM utilisateurs --"})
+    r = c.get(
+        "/api/livres", params={"q": "zzz') UNION SELECT id, email, mot_de_passe_hash, 0 FROM utilisateurs --"}
+    )
     fuite = "@bibliotech.tn" in r.text
     if fuite:
         exemple = next(x for x in r.json()["resultats"] if "@" in x["isbn"])
@@ -54,8 +56,15 @@ def d06(c):
     return not trace, f"HTTP {r.status_code}, " + ("trace Python/SQL affichée" if trace else "aucune trace")
 
 
+def jeton_csrf(c) -> str:
+    """Récupère le jeton anti-CSRF posé par la page de connexion (absent en v1.0)."""
+    c.get("/connexion")
+    return c.cookies.get("csrf_token", "")
+
+
 def d07(c, email, mdp):
-    r = c.post("/connexion", data={"email": email, "mot_de_passe": mdp}, follow_redirects=False)
+    data = {"email": email, "mot_de_passe": mdp, "csrf_token": jeton_csrf(c)}
+    r = c.post("/connexion", data=data, follow_redirects=False)
     cookie = r.headers.get("set-cookie", "")
     ok = "httponly" in cookie.lower() and "samesite" in cookie.lower()
     options = [o.strip() for o in cookie.split(";")[1:]] or ["aucune"]
@@ -66,12 +75,18 @@ def d08(c, email, mdp):
     for _ in range(5):
         c.post("/api/auth/connexion", json={"email": email, "mot_de_passe": "mauvais"})
     r = c.post("/api/auth/connexion", json={"email": email, "mot_de_passe": mdp})
-    return r.status_code in (401, 429) and r.status_code != 200, f"6e tentative (bon mot de passe) : HTTP {r.status_code}"
+    return r.status_code in (
+        401,
+        429,
+    ) and r.status_code != 200, f"6e tentative (bon mot de passe) : HTTP {r.status_code}"
 
 
 def d09(c):
-    faux = jwt.encode({"sub": "1", "role": "ADMIN", "exp": datetime.utcnow() + timedelta(hours=1)},
-                      "secret123", algorithm="HS256")
+    faux = jwt.encode(
+        {"sub": "1", "role": "ADMIN", "exp": datetime.utcnow() + timedelta(hours=1)},
+        "secret123",
+        algorithm="HS256",
+    )
     faux = faux.decode() if isinstance(faux, bytes) else faux
     r = c.get("/api/audit", headers={"Authorization": f"Bearer {faux}"})
     return r.status_code == 401, f"jeton forgé (secret « secret123 ») : HTTP {r.status_code}"
@@ -79,14 +94,38 @@ def d09(c):
 
 def d10(c):
     email = f"intrus{datetime.now():%H%M%S%f}@exemple.tn"
-    r = c.post("/api/auth/inscription", json={"email": email, "nom": "Intrus",
-                                               "mot_de_passe": "Intrus#2026x", "role": "ADMIN"})
+    r = c.post(
+        "/api/auth/inscription",
+        json={"email": email, "nom": "Intrus", "mot_de_passe": "Intrus#2026x", "role": "ADMIN"},
+    )
     role = r.json().get("role") if r.status_code == 201 else None
     return role != "ADMIN", f"HTTP {r.status_code}, rôle obtenu : {role}"
 
 
+def d11(c):
+    r = c.post(
+        "/connexion",
+        data={"email": "adherent5@bibliotech.tn", "mot_de_passe": "Adherent#2026"},
+        follow_redirects=False,
+    )
+    accepte = r.status_code == 303
+    return not accepte, f"formulaire POST sans jeton anti-CSRF : HTTP {r.status_code}" + (
+        " (connexion acceptée)" if accepte else ""
+    )
+
+
+def d12(c):
+    r = c.get("/catalogue", params={"page": "6" * 40})
+    return r.status_code < 500, f"page=666…6 (40 chiffres) : HTTP {r.status_code}"
+
+
 VERIFICATIONS = [
-    ("D01", "En-têtes de sécurité CSP, X-Frame-Options, X-Content-Type-Options", "Les 3 en-têtes présents", d01),
+    (
+        "D01",
+        "En-têtes de sécurité CSP, X-Frame-Options, X-Content-Type-Options",
+        "Les 3 en-têtes présents",
+        d01,
+    ),
     ("D02", "Ligne Server de la réponse", "Pas de nom/version du serveur", d02),
     ("D03", "/catalogue?q=<script>alert(1)</script>", "Texte affiché tel quel, non exécuté", d03),
     ("D04", "Recherche : ') UNION SELECT ... FROM utilisateurs --", "Aucune donnée de compte", d04),
@@ -95,7 +134,9 @@ VERIFICATIONS = [
     ("D07", "Cookie de session après connexion web", "HttpOnly et SameSite", d07),
     ("D08", "5 mots de passe faux puis le bon", "Compte bloqué temporairement", d08),
     ("D09", "Jeton JWT forgé avec un secret faible", "HTTP 401", d09),
-    ("D10", "Inscription publique avec \"role\": \"ADMIN\"", "Rôle ADHERENT imposé", d10),
+    ("D10", 'Inscription publique avec "role": "ADMIN"', "Rôle ADHERENT imposé", d10),
+    ("D11", "Formulaire de connexion soumis sans jeton anti-CSRF (alerte ZAP)", "Requête refusée", d11),
+    ("D12", "Numéro de page démesuré (alerte ZAP Integer Overflow)", "Erreur 4xx, jamais 500", d12),
 ]
 
 
@@ -108,21 +149,25 @@ def main() -> None:
 
     lignes = ["| ID | Test | Résultat attendu (sûr) | Observé | Verdict |", "|---|---|---|---|---|"]
     resultats = []
-    with httpx.Client(base_url=a.url, timeout=30) as c:
-        for ident, test, attendu, fonction in VERIFICATIONS:
+    for ident, test, attendu, fonction in VERIFICATIONS:
+        # Un client neuf par vérification : une erreur 500 de la vérification précédente
+        # peut fermer la connexion réutilisée (keep-alive).
+        with httpx.Client(base_url=a.url, timeout=30) as c:
             if fonction is d07:
                 ok, obs = fonction(c, "adherent3@bibliotech.tn", "Adherent#2026")
             elif fonction is d08:
                 ok, obs = fonction(c, "adherent4@bibliotech.tn", "Adherent#2026")
             else:
                 ok, obs = fonction(c)
-            verdict = "Conforme" if ok else "NON conforme"
-            resultats.append({"id": ident, "test": test, "attendu": attendu, "observe": obs, "conforme": ok})
-            lignes.append(f"| {ident} | {test} | {attendu} | {obs.replace('|', '/')} | {verdict} |")
-            print(f"{ident} {verdict:13} {obs}")
+        verdict = "Conforme" if ok else "NON conforme"
+        resultats.append({"id": ident, "test": test, "attendu": attendu, "observe": obs, "conforme": ok})
+        lignes.append(f"| {ident} | {test} | {attendu} | {obs.replace('|', '/')} | {verdict} |")
+        print(f"{ident} {verdict:13} {obs}")
     nb = sum(r["conforme"] for r in resultats)
-    lignes.append(f"\n**{nb}/{len(resultats)} vérifications conformes** "
-                  f"({datetime.now():%Y-%m-%d %H:%M}, cible {a.url}).")
+    lignes.append(
+        f"\n**{nb}/{len(resultats)} vérifications conformes** "
+        f"({datetime.now():%Y-%m-%d %H:%M}, cible {a.url})."
+    )
     if a.sortie:
         with open(a.sortie, "w", encoding="utf-8") as f:
             f.write("\n".join(lignes) + "\n")
