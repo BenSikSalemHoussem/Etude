@@ -105,10 +105,10 @@ def test_formulaire_sans_jeton_csrf_refuse(client, comptes):
     assert r.status_code == 403
 
 
-@pytest.mark.parametrize("params", [{"categorie_id": "catalogue"}, {"categorie_id": "1 OR 1=1"}])
-def test_filtre_invalide_refuse(client, params):
-    """DR6 : un filtre non numérique est refusé explicitement (400) au lieu d'être ignoré."""
-    r = client.get("/catalogue", params=params)
+@pytest.mark.parametrize("valeur", ["catalogue", "1 OR 1=1", "x" * 40, "9" * 12])
+def test_filtre_invalide_refuse(client, valeur):
+    """DR6 : toute valeur invalide (courte ou longue) reçoit la même réponse 400."""
+    r = client.get("/catalogue", params={"categorie_id": valeur})
     assert r.status_code == 400 and "invalide" in r.text
 
 

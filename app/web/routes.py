@@ -58,7 +58,7 @@ def entier_ou_none(valeur: str | None) -> int | None:
     """Un champ vide (« Toutes ») vaut None ; une valeur non numérique est refusée (DR6)."""
     if not valeur:
         return None
-    if not valeur.isdigit():
+    if not valeur.isdigit() or len(valeur) > 9:  # 9 chiffres : pas de dépassement d'entier SQL
         raise FiltreInvalide("Filtre de catégorie invalide.")
     return int(valeur)
 
@@ -165,7 +165,7 @@ def deconnexion():
 def catalogue_page(
     request: Request,
     q: str | None = Query(default=None, max_length=100),
-    categorie: str | None = Query(default=None, alias="categorie_id", max_length=10),
+    categorie: str | None = Query(default=None, alias="categorie_id"),  # validé par entier_ou_none
     page_num: int = Query(default=1, ge=1, le=10_000, alias="page"),  # [DR5] borne haute
     db: Session = Depends(get_db),
     utilisateur=Depends(utilisateur_optionnel),
@@ -325,9 +325,9 @@ def payer(penalite_id: int, db: Session = Depends(get_db), utilisateur=Depends(u
 @router.get("/tableau-de-bord", response_class=HTMLResponse)
 def tableau(
     request: Request,
-    debut_txt: str | None = Query(default=None, alias="debut", max_length=10),
-    fin_txt: str | None = Query(default=None, alias="fin", max_length=10),
-    categorie: str | None = Query(default=None, alias="categorie_id", max_length=10),
+    debut_txt: str | None = Query(default=None, alias="debut"),  # validés par date_ou_none
+    fin_txt: str | None = Query(default=None, alias="fin"),
+    categorie: str | None = Query(default=None, alias="categorie_id"),
     db: Session = Depends(get_db),
     utilisateur=Depends(utilisateur_optionnel),
 ):
