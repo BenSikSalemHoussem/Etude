@@ -2,7 +2,7 @@
 
 from datetime import date
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from app.audit import journaliser
@@ -114,81 +114,106 @@ def _honorer_reservation(db: Session, livre_id: int, adherent_id: int) -> None:
 # --- Workflow -----------------------------------------------------------------------
 
 
+def _changer_statut_exemplaire(
+    db: Session, exemplaire_id: int, attendu: StatutExemplaire, nouveau: StatutExemplaire
+) -> None:
+    """Mise à jour conditionnelle (compare-and-set) : ne réussit que si l'exemplaire est
+    encore dans l'état attendu EN BASE. Protège contre deux validations concurrentes."""
+    resultat = db.execute(
+        update(Exemplaire)
+        .where(Exemplaire.id == exemplaire_id, Exemplaire.statut == attendu)
+        .values(statut=nouveau)
+        .execution_options(synchronize_session="fetch")
+    )
+    if resultat.rowcount != 1:
+        raise RegleMetierError("RM3", "Cet exemplaire n'est pas disponible.")
+
+
+def _valider(db: Session, pret: Pret, acteur: Utilisateur, jour: date) -> None:
+    regles.verifier_transition_pret(pret.statut, StatutPret.EN_COURS)
+    _changer_statut_exemplaire(db, pret.exemplaire_id, StatutExemplaire.DISPONIBLE, StatutExemplaire.PRETE)
+    pret.statut = StatutPret.EN_COURS
+    pret.date_debut = jour
+    pret.date_echeance = regles.date_echeance(jour)
+    _honorer_reservation(db, pret.exemplaire.livre_id, pret.adherent_id)
+    journaliser(db, "PRET_VALIDATION", acteur.id, f"pret:{pret.id}")
+
+
 def creer_pret(
     db: Session, acteur: Utilisateur, exemplaire_id: int, adherent_id: int | None
 ) -> Pret:
-    """Un adhérent crée une DEMANDE ; le personnel crée directement un prêt EN_COURS."""
+    """Un adhérent crée une DEMANDE ; le personnel crée directement un prêt EN_COURS.
+
+    [Q02 corrigé] Une seule transaction : tout est validé ou rien ne l'est.
+    """
     if est_personnel(acteur):
         if adherent_id is None:
             raise RegleMetierError("VALIDATION", "adherent_id est obligatoire pour le personnel.")
     else:
         adherent_id = acteur.id
-    _controler_adherent(db, adherent_id)
-    exemplaire = _controler_exemplaire(db, exemplaire_id)
-
-    pret = Pret(exemplaire_id=exemplaire.id, adherent_id=adherent_id, statut=StatutPret.DEMANDE)
-    db.add(pret)
-    db.flush()
-    journaliser(db, "PRET_DEMANDE", acteur.id, f"pret:{pret.id}", f"exemplaire:{exemplaire.id}")
-    db.commit()
-    if est_personnel(acteur):
-        pret = valider_pret(db, pret.id, acteur)
+    try:
+        _controler_adherent(db, adherent_id)
+        exemplaire = _controler_exemplaire(db, exemplaire_id)
+        pret = Pret(exemplaire_id=exemplaire.id, adherent_id=adherent_id, statut=StatutPret.DEMANDE)
+        db.add(pret)
+        db.flush()
+        journaliser(db, "PRET_DEMANDE", acteur.id, f"pret:{pret.id}", f"exemplaire:{exemplaire.id}")
+        if est_personnel(acteur):
+            _valider(db, pret, acteur, date.today())
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
     return pret
 
 
 def valider_pret(db: Session, pret_id: int, acteur: Utilisateur, jour: date | None = None) -> Pret:
-    jour = jour or date.today()
+    """[Q02 corrigé] Validation atomique : prêt, exemplaire, réservation et audit
+    sont enregistrés dans une seule transaction (annulée entièrement en cas d'erreur)."""
     pret = db.get(Pret, pret_id)
     if pret is None:
         raise NonTrouve(f"Prêt {pret_id} introuvable")
-    regles.verifier_transition_pret(pret.statut, StatutPret.EN_COURS)
-    exemplaire = db.get(Exemplaire, pret.exemplaire_id)
-    if exemplaire.statut != StatutExemplaire.DISPONIBLE:
-        raise RegleMetierError("RM3", "Cet exemplaire n'est pas disponible.")
-
-    # [Q02] Opération non atomique : le prêt est validé et enregistré avant
-    # la mise à jour de l'exemplaire. Une panne entre les deux laisse un état incohérent.
-    pret.statut = StatutPret.EN_COURS
-    pret.date_debut = jour
-    pret.date_echeance = regles.date_echeance(jour)
-    db.commit()
-
-    exemplaire.statut = StatutExemplaire.PRETE
-    _honorer_reservation(db, exemplaire.livre_id, pret.adherent_id)
-    journaliser(db, "PRET_VALIDATION", acteur.id, f"pret:{pret.id}")
-    db.commit()
+    try:
+        _valider(db, pret, acteur, jour or date.today())
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
     return pret
 
 
 def retourner_pret(db: Session, pret_id: int, acteur: Utilisateur, jour: date | None = None) -> Pret:
+    """[Q02 corrigé] Retour atomique (prêt, exemplaire, pénalité, réservation, audit)."""
     jour = jour or date.today()
     pret = db.get(Pret, pret_id)
     if pret is None:
         raise NonTrouve(f"Prêt {pret_id} introuvable")
-    regles.verifier_transition_pret(pret.statut, StatutPret.RENDU)
-
-    pret.statut = StatutPret.RENDU
-    pret.date_retour = jour
-    db.commit()  # [Q02] commit intermédiaire
-
-    exemplaire = db.get(Exemplaire, pret.exemplaire_id)
-    exemplaire.statut = StatutExemplaire.DISPONIBLE
-    montant = regles.calculer_penalite(pret.date_echeance, jour)
-    if montant > 0:
-        db.add(Penalite(pret_id=pret.id, adherent_id=pret.adherent_id, montant=montant))
-    # La première réservation en attente sur ce livre devient DISPONIBLE (RM7).
-    suivante = db.scalar(
-        select(Reservation)
-        .where(
-            Reservation.livre_id == exemplaire.livre_id,
-            Reservation.statut == StatutReservation.EN_ATTENTE,
+    try:
+        regles.verifier_transition_pret(pret.statut, StatutPret.RENDU)
+        _changer_statut_exemplaire(
+            db, pret.exemplaire_id, StatutExemplaire.PRETE, StatutExemplaire.DISPONIBLE
         )
-        .order_by(Reservation.cree_le, Reservation.id)
-    )
-    if suivante is not None:
-        suivante.statut = StatutReservation.DISPONIBLE
-    journaliser(db, "PRET_RETOUR", acteur.id, f"pret:{pret.id}", f"penalite:{montant}")
-    db.commit()
+        pret.statut = StatutPret.RENDU
+        pret.date_retour = jour
+        montant = regles.calculer_penalite(pret.date_echeance, jour)
+        if montant > 0:
+            db.add(Penalite(pret_id=pret.id, adherent_id=pret.adherent_id, montant=montant))
+        # La première réservation en attente sur ce livre devient DISPONIBLE (RM7).
+        suivante = db.scalar(
+            select(Reservation)
+            .where(
+                Reservation.livre_id == pret.exemplaire.livre_id,
+                Reservation.statut == StatutReservation.EN_ATTENTE,
+            )
+            .order_by(Reservation.cree_le, Reservation.id)
+        )
+        if suivante is not None:
+            suivante.statut = StatutReservation.DISPONIBLE
+        journaliser(db, "PRET_RETOUR", acteur.id, f"pret:{pret.id}", f"penalite:{montant}")
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
     return pret
 
 
