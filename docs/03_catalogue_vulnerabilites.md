@@ -17,7 +17,7 @@ Pour voir le code d'une faille : `git show v1.0-vulnerable:<fichier>`. Pour voir
 | V07 | Secrets écrits dans le code, jeton valable 30 jours | A02 / A07 | CWE-798, CWE-613 | `app/config.py:8-12` (`SECRET_KEY = "secret123"`, `ADMIN_DEFAULT_PASSWORD = "admin123"`) | Un jeton ADMIN forgé avec « secret123 » est accepté. Connexion admin avec admin123 | Bandit B105, D09, S07, S07b, S07c | `ce2eeac` : variables d'environnement, durée 60 min | S07, S07b, S07c, D09 |
 | V08 | Pas de protection contre la force brute | A07 Identification et authentification | CWE-307 | `app/services/utilisateurs.py:21` | Nombre illimité d'essais de mot de passe | D08, S08 | `ce2eeac` : blocage 15 min après 5 échecs (HTTP 429) | S08, D08 |
 | V09 | En-têtes de sécurité absents, serveur identifié | A05 Mauvaise configuration | CWE-693, CWE-200 | `app/main.py` (aucun en-tête), `app/__main__.py` (`server: uvicorn`) | Clickjacking possible, aucune défense CSP contre le XSS | ZAP « CSP Header Not Set », « Missing Anti-clickjacking Header », « X-Content-Type-Options Header Missing », « Server Leaks… », D01/D02, S10 | `c7f2c73` : middleware d'en-têtes, `server_header=False` | S10, D01, D02 |
-| V10 | Cookie de session sans HttpOnly ni SameSite | A05 / A07 | CWE-1004, CWE-1275 | `app/web/routes.py:108` | Un XSS (V02) peut lire le cookie de session ; cookie envoyé lors de requêtes inter-sites | ZAP « Cookie No HttpOnly Flag », « Cookie without SameSite Attribute », D07, S11 | `c7f2c73` | S11, D07 |
+| V10 | Cookie de session sans HttpOnly, sans Secure ni durée limitée | A05 / A07 | CWE-1004 | `app/web/routes.py:108` | Un XSS (V02) peut lire le cookie de session avec `document.cookie`. Le jeton reste valable 30 jours. *(Starlette pose `SameSite=Lax` par défaut : D07 l'a constaté)* | D07, S11 | `c7f2c73` : HttpOnly, Max-Age, Secure activable | S11, D07 |
 | V11 | Mode debug : traces techniques renvoyées au client | A05 Mauvaise configuration | CWE-209, CWE-489 | `app/config.py:15`, `app/main.py:31` | `q='` renvoie une trace Python complète avec la requête SQL et les chemins du serveur | ZAP « Application Error Disclosure », D06, S12 | `c7f2c73` : `DEBUG=False`, gestionnaire d'erreur générique | S12, S12b, D06 |
 | V12 | Dépendances avec des vulnérabilités connues | A06 Composants vulnérables | CWE-1104 | `requirements.txt` : Jinja2 3.1.2, PyJWT 1.7.1, urllib3 1.26.20 | CVE publiées (voir `reports/avant/sca/`) | **pip-audit** (SCA) | `129b465` : Jinja2 3.1.6, PyJWT 2.15.1, urllib3 2.8.0 | pip-audit : 0 vulnérabilité |
 | V13 | Échecs de connexion non journalisés | A09 Journalisation et surveillance | CWE-778 | `app/services/utilisateurs.py:22` | Une attaque par force brute ne laisse aucune trace | S13 | `ce2eeac` : `CONNEXION_ECHEC`, `COMPTE_BLOQUE` | S13 |
@@ -49,4 +49,13 @@ Ces défauts n'avaient pas été planifiés. Les tests les ont trouvés, ce qui 
 | DR2 | E2E Playwright (E06, mobile 390 px) | Défilement horizontal de toute la page sur smartphone (largeur 591 px) | Tableaux défilants sous 640 px (`style.css`), corrigé avant le tag v1.0 |
 | DR3 | Tests d'intégration (exécutions répétées) | Des assertions lisaient le cache de la session SQLAlchemy et non la base : le test réussissait ou échouait selon le ramasse-miettes | `db.expire_all()` avant les vérifications |
 
-D'autres défauts découverts par les outils (ZAP en particulier) sont analysés dans le document 05.
+## 3.4 Défauts trouvés par les outils sur la v1.0 et la v2.0 (non prévus)
+
+| ID | Trouvé par | Description | Correction | Test |
+|---|---|---|---|---|
+| V17 | ZAP « Absence of Anti-CSRF Tokens » (v1.0) | Aucun formulaire POST n'était protégé contre la falsification de requête inter-sites (CWE-352, A01) | Jeton de double soumission : cookie HttpOnly SameSite=Strict + champ caché (`6f7d463`) | S15, S15b, S15c, D11 |
+| DR4 | Newman A19 (v1.0) | Supprimer un livre qui a un historique de prêts provoquait une erreur 500 (intégrité référentielle) | Refus 409 `INTEGRITE`, historique conservé (`6f7d463`) | `test_suppression_refusee_si_historique_de_prets`, Newman A19-A23 |
+| DR5 | ZAP « Integer Overflow Error » (v1.0) | `page=634100751…` provoquait une erreur 500 (entier trop grand pour SQLite) | `page ≤ 10 000` (422) (`6f7d463`) | F09, D12 |
+| DR6 | ZAP « Path Traversal », « Source Code Disclosure - File Inclusion » (v2.0, passes 1 et 2) | Faux positifs (aucun fichier n'est lu), causés par une validation incohérente de `categorie_id` : valeur ignorée en silence, puis 400 ou 422 selon la longueur | Validation unique : toute valeur non numérique ou trop longue renvoie la même réponse 400 (2 commits « fix(DR6) ») | `test_filtre_invalide_refuse` |
+
+L'analyse détaillée des alertes ZAP se trouve dans le document 05.
