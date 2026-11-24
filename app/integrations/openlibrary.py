@@ -29,7 +29,8 @@ def chercher_par_isbn(isbn: str) -> dict | None:
         donnees = reponse.json()
     except (requests.RequestException, ValueError) as exc:
         journal.warning("Open Library indisponible pour %s : %s", isbn, exc)
-        raise ServiceExterneIndisponible("Le service Open Library ne répond pas. Réessayez plus tard.") from exc
+        message = "Le service Open Library ne répond pas. Réessayez plus tard."
+        raise ServiceExterneIndisponible(message) from exc
     return {
         "isbn": isbn,
         "titre": donnees.get("title"),

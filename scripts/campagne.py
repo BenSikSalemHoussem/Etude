@@ -54,7 +54,7 @@ def lancer(cmd: list[str], sortie: Path | None = None, env: dict | None = None, 
 def junit(fichier: Path) -> dict:
     if not fichier.exists():
         return {}
-    racine = ET.parse(fichier).getroot()
+    racine = ET.parse(fichier).getroot()  # noqa: S314 (rapport JUnit produit par nos propres tests)
     suites = racine.iter("testsuite")
     total = {"tests": 0, "echecs": 0, "erreurs": 0, "ignores": 0}
     for s in suites:
@@ -263,7 +263,7 @@ def etape_zap(d: Path, _):
     # Petite base dédiée : le spider de ZAP parcourt toutes les pages.
     with Serveur(8010, 40) as srv_zap:
         cible = srv_zap.url.replace("127.0.0.1", "host.docker.internal")
-        os.chmod(dossier, 0o777)
+        os.chmod(dossier, 0o777)  # noqa: S103 (le conteneur ZAP, uid 1000, doit écrire son rapport)
         code = lancer(
             [
                 DOCKER,

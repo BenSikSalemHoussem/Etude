@@ -80,7 +80,7 @@ def test_validation_entrees(client, h):
 def test_recherche_par_titre_insensible_casse(client, catalogue):
     r = client.get("/api/livres", params={"q": "PESTE"})
     assert r.status_code == 200
-    assert [l["titre"] for l in r.json()["resultats"]] == ["La Peste"]
+    assert [livre["titre"] for livre in r.json()["resultats"]] == ["La Peste"]
 
 
 def test_recherche_par_isbn(client, catalogue):

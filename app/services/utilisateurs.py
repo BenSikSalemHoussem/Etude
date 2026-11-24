@@ -23,32 +23,40 @@ class CompteBloque(EchecConnexion):
     pass
 
 
+def _verifier_blocage(db: Session, utilisateur: Utilisateur | None, ip: str | None) -> None:
+    if utilisateur is None or not utilisateur.bloque_jusqua or utilisateur.bloque_jusqua <= datetime.now():
+        return
+    journaliser(db, "CONNEXION_REFUSEE_BLOCAGE", utilisateur.id, f"utilisateur:{utilisateur.id}", ip=ip)
+    db.commit()
+    raise CompteBloque("Compte temporairement bloqué après plusieurs échecs. Réessayez plus tard.")
+
+
+def _enregistrer_echec(db: Session, utilisateur: Utilisateur | None, email: str, ip: str | None) -> None:
+    cible = f"utilisateur:{utilisateur.id}" if utilisateur else None
+    journaliser(db, "CONNEXION_ECHEC", utilisateur.id if utilisateur else None, cible, email, ip)
+    if utilisateur is not None:
+        utilisateur.echecs_connexion += 1
+        if utilisateur.echecs_connexion >= config.MAX_ECHECS_CONNEXION:
+            utilisateur.bloque_jusqua = datetime.now() + timedelta(minutes=config.DUREE_BLOCAGE_MINUTES)
+            utilisateur.echecs_connexion = 0
+            journaliser(db, "COMPTE_BLOQUE", utilisateur.id, cible, ip=ip)
+    db.commit()
+
+
 def authentifier(db: Session, email: str, mot_de_passe: str, ip: str | None = None) -> Utilisateur:
     """[V08 corrigé] Blocage temporaire après 5 échecs consécutifs.
     [V13 corrigé] Échecs et blocages enregistrés dans le journal d'audit."""
     email = email.lower()
     utilisateur = db.scalar(select(Utilisateur).where(Utilisateur.email == email))
-    maintenant = datetime.now()
-
-    if utilisateur is not None and utilisateur.bloque_jusqua and utilisateur.bloque_jusqua > maintenant:
-        journaliser(db, "CONNEXION_REFUSEE_BLOCAGE", utilisateur.id, f"utilisateur:{utilisateur.id}", ip=ip)
-        db.commit()
-        raise CompteBloque("Compte temporairement bloqué après plusieurs échecs. Réessayez plus tard.")
-
-    if utilisateur is None or not utilisateur.actif or not verifier_mot_de_passe(
-        mot_de_passe, utilisateur.mot_de_passe_hash
-    ):
-        cible = f"utilisateur:{utilisateur.id}" if utilisateur else None
-        journaliser(db, "CONNEXION_ECHEC", utilisateur.id if utilisateur else None, cible, email, ip)
-        if utilisateur is not None:
-            utilisateur.echecs_connexion += 1
-            if utilisateur.echecs_connexion >= config.MAX_ECHECS_CONNEXION:
-                utilisateur.bloque_jusqua = maintenant + timedelta(minutes=config.DUREE_BLOCAGE_MINUTES)
-                utilisateur.echecs_connexion = 0
-                journaliser(db, "COMPTE_BLOQUE", utilisateur.id, cible, ip=ip)
-        db.commit()
+    _verifier_blocage(db, utilisateur, ip)
+    valide = (
+        utilisateur is not None
+        and utilisateur.actif
+        and verifier_mot_de_passe(mot_de_passe, utilisateur.mot_de_passe_hash)
+    )
+    if not valide:
+        _enregistrer_echec(db, utilisateur, email, ip)
         raise EchecConnexion("Identifiants invalides")  # message identique : pas d'énumération
-
     utilisateur.echecs_connexion = 0
     utilisateur.bloque_jusqua = None
     journaliser(db, "CONNEXION_REUSSIE", utilisateur.id, f"utilisateur:{utilisateur.id}", ip=ip)

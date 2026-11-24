@@ -46,59 +46,58 @@ async def cycle_de_vie(_: FastAPI):
     yield
 
 
+async def entetes_de_securite(request: Request, call_next):
+    reponse = await call_next(request)
+    documentation = request.url.path in ("/docs", "/redoc")
+    reponse.headers["Content-Security-Policy"] = CSP_DOCUMENTATION if documentation else CSP_APPLICATION
+    if not documentation:  # la page Swagger charge des ressources d'un CDN
+        reponse.headers["Cross-Origin-Embedder-Policy"] = "require-corp"
+    for nom, valeur in ENTETES_SECURITE.items():
+        reponse.headers[nom] = valeur
+    if not request.url.path.startswith("/static/"):
+        reponse.headers["Cache-Control"] = "no-store"
+    return reponse
+
+
+async def erreur_interne(request: Request, exc: Exception):
+    # [V11 corrigé] Détail journalisé côté serveur, message générique côté client.
+    journal.exception("Erreur interne sur %s %s", request.method, request.url.path)
+    return JSONResponse({"detail": "Erreur interne du serveur."}, status_code=500)
+
+
+async def regle_metier(_: Request, exc: RegleMetierError):
+    return JSONResponse({"detail": exc.message, "regle": exc.code}, status_code=409)
+
+
+def reponse_simple(code: int):
+    async def gestionnaire(_: Request, exc: Exception):
+        return JSONResponse({"detail": str(exc)}, status_code=code)
+
+    return gestionnaire
+
+
+def sante():
+    return {"statut": "ok"}
+
+
 def creer_app() -> FastAPI:
     app = FastAPI(
         title="BiblioTech",
         description="Gestion de bibliothèque : projet qualité logicielle ISO/IEC 25010",
-        version="1.0.0",
+        version="2.0.0",
         debug=config.DEBUG,  # [V11 corrigé] False par défaut
         lifespan=cycle_de_vie,
     )
+    app.middleware("http")(entetes_de_securite)  # [V09 corrigé]
+    app.add_exception_handler(Exception, erreur_interne)
+    app.add_exception_handler(RegleMetierError, regle_metier)
+    app.add_exception_handler(NonTrouve, reponse_simple(404))
+    app.add_exception_handler(Interdit, reponse_simple(403))
+    app.add_exception_handler(ServiceExterneIndisponible, reponse_simple(503))
+    app.add_api_route("/sante", sante, methods=["GET"], tags=["Supervision"])
 
-    @app.middleware("http")
-    async def entetes_de_securite(request: Request, call_next):
-        reponse = await call_next(request)
-        documentation = request.url.path in ("/docs", "/redoc")
-        reponse.headers["Content-Security-Policy"] = CSP_DOCUMENTATION if documentation else CSP_APPLICATION
-        if not documentation:  # la page Swagger charge des ressources d'un CDN
-            reponse.headers["Cross-Origin-Embedder-Policy"] = "require-corp"
-        for nom, valeur in ENTETES_SECURITE.items():
-            reponse.headers[nom] = valeur
-        if not request.url.path.startswith("/static/"):
-            reponse.headers["Cache-Control"] = "no-store"
-        return reponse
-
-    @app.exception_handler(Exception)
-    async def erreur_interne(request: Request, exc: Exception):
-        # [V11 corrigé] Détail journalisé côté serveur, message générique côté client.
-        journal.exception("Erreur interne sur %s %s", request.method, request.url.path)
-        return JSONResponse({"detail": "Erreur interne du serveur."}, status_code=500)
-
-    @app.exception_handler(RegleMetierError)
-    async def regle_metier(_: Request, exc: RegleMetierError):
-        return JSONResponse({"detail": exc.message, "regle": exc.code}, status_code=409)
-
-    @app.exception_handler(NonTrouve)
-    async def non_trouve(_: Request, exc: NonTrouve):
-        return JSONResponse({"detail": str(exc)}, status_code=404)
-
-    @app.exception_handler(Interdit)
-    async def interdit(_: Request, exc: Interdit):
-        return JSONResponse({"detail": str(exc)}, status_code=403)
-
-    @app.exception_handler(ServiceExterneIndisponible)
-    async def externe(_: Request, exc: ServiceExterneIndisponible):
-        return JSONResponse({"detail": str(exc)}, status_code=503)
-
-    @app.get("/sante", tags=["Supervision"])
-    def sante():
-        return {"statut": "ok"}
-
-    app.include_router(auth.router)
-    app.include_router(catalogue.router)
-    app.include_router(prets.router)
-    app.include_router(admin.router)
-    app.include_router(web.router)
+    for module in (auth, catalogue, prets, admin, web):
+        app.include_router(module.router)
     app.mount(
         "/static",
         StaticFiles(directory=str(Path(__file__).resolve().parent / "static")),

@@ -45,7 +45,7 @@ class Connexion(BaseModel):
 
 class Jeton(BaseModel):
     access_token: str
-    token_type: str = "bearer"
+    token_type: str = "bearer"  # noqa: S105 (type de jeton OAuth2, pas un secret)
     role: Role
 
 

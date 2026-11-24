@@ -66,7 +66,7 @@ def rechercher_livres(
                 func.count(),
                 func.sum(case((Exemplaire.statut == StatutExemplaire.DISPONIBLE, 1), else_=0)),
             )
-            .where(Exemplaire.livre_id.in_([l.id for l in livres]))
+            .where(Exemplaire.livre_id.in_([livre.id for livre in livres]))
             .group_by(Exemplaire.livre_id)
         )
     }
@@ -294,7 +294,9 @@ def supprimer_exemplaire(db: Session, exemplaire_id: int, acteur: Utilisateur) -
     if exemplaire.statut == StatutExemplaire.PRETE:
         raise RegleMetierError("RM3", "Exemplaire actuellement prêté.")
     if _a_historique(db, Exemplaire.id == exemplaire_id):
-        raise RegleMetierError("INTEGRITE", "Exemplaire avec historique de prêts : passez-le au statut PERDU.")
+        raise RegleMetierError(
+            "INTEGRITE", "Exemplaire avec historique de prêts : passez-le au statut PERDU."
+        )
     journaliser(db, "EXEMPLAIRE_SUPPRESSION", acteur.id, f"exemplaire:{exemplaire_id}")
     db.delete(exemplaire)
     db.commit()

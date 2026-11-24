@@ -100,7 +100,7 @@ def catalogue(db) -> dict:
     return {
         "categories": {"roman": roman.id, "info": info.id},
         "auteurs": {"camus": camus.id, "knuth": knuth.id},
-        "livres": [l.id for l in livres],
+        "livres": [livre.id for livre in livres],
         "exemplaires": {
             "l1a": livres[0].exemplaires[0].id,
             "l1b": livres[0].exemplaires[1].id,

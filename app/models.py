@@ -25,19 +25,19 @@ def maintenant() -> datetime:
     return datetime.now()
 
 
-class Role(str, enum.Enum):
+class Role(enum.StrEnum):
     ADMIN = "ADMIN"
     BIBLIOTHECAIRE = "BIBLIOTHECAIRE"
     ADHERENT = "ADHERENT"
 
 
-class StatutExemplaire(str, enum.Enum):
+class StatutExemplaire(enum.StrEnum):
     DISPONIBLE = "DISPONIBLE"
     PRETE = "PRETE"
     PERDU = "PERDU"
 
 
-class StatutPret(str, enum.Enum):
+class StatutPret(enum.StrEnum):
     DEMANDE = "DEMANDE"
     EN_COURS = "EN_COURS"
     EN_RETARD = "EN_RETARD"
@@ -45,7 +45,7 @@ class StatutPret(str, enum.Enum):
     ANNULE = "ANNULE"
 
 
-class StatutReservation(str, enum.Enum):
+class StatutReservation(enum.StrEnum):
     EN_ATTENTE = "EN_ATTENTE"
     DISPONIBLE = "DISPONIBLE"
     HONOREE = "HONOREE"
