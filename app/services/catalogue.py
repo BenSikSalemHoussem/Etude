@@ -1,8 +1,8 @@
 """Service catalogue : livres, catégories, auteurs, exemplaires, recherche."""
 
-from sqlalchemy import func, select, text
+from sqlalchemy import case, func, or_, select
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.audit import journaliser
 from app.models import (
@@ -25,48 +25,65 @@ STATUTS_PRET_ACTIFS = (StatutPret.DEMANDE, StatutPret.EN_COURS, StatutPret.EN_RE
 # --- Recherche (entité à fort volume) ---------------------------------------------
 
 
+def _motif_like(texte: str) -> str:
+    """Motif LIKE où %, _ et \\ saisis par l'utilisateur sont des caractères ordinaires."""
+    echappe = texte.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    return f"%{echappe}%"
+
+
 def rechercher_livres(
     db: Session, q: str | None, categorie_id: int | None, page: int, taille: int
 ) -> tuple[int, list[dict]]:
-    """Recherche par titre ou ISBN, filtre par catégorie, pagination."""
-    conditions = ["1=1"]
-    if q:
-        # [V01] Injection SQL : le texte saisi est collé dans la requête.
-        conditions.append(f"lower(titre || ' ' || isbn) LIKE lower('%{q}%')")
-    if categorie_id is not None:
-        conditions.append(f"categorie_id = {int(categorie_id)}")
-    where = " AND ".join(conditions)
+    """Recherche par titre ou ISBN, filtre par catégorie, pagination.
 
-    selection = f"SELECT id, isbn, titre, annee FROM livres WHERE {where}\n"
-    total = db.execute(text(f"SELECT count(*) FROM ({selection}) AS t")).scalar_one()
-    lignes = db.execute(
-        text(
-            f"{selection}ORDER BY titre LIMIT {int(taille)} OFFSET {int((page - 1) * taille)}"
-        )
+    [V01 corrigé] Requête construite avec l'ORM : le texte saisi est toujours
+    transmis comme paramètre lié, jamais interprété comme du SQL.
+    [Q01 corrigé] Auteurs et catégorie chargés en 2 requêtes groupées, disponibilités
+    calculées en une requête agrégée (au lieu de 4 requêtes par livre).
+    """
+    filtres = []
+    if q:
+        motif = _motif_like(q)
+        filtres.append(or_(Livre.titre.ilike(motif, escape="\\"), Livre.isbn.like(motif, escape="\\")))
+    if categorie_id is not None:
+        filtres.append(Livre.categorie_id == categorie_id)
+
+    total = db.scalar(select(func.count()).select_from(Livre).where(*filtres))
+    livres = db.scalars(
+        select(Livre)
+        .where(*filtres)
+        .options(selectinload(Livre.auteurs), joinedload(Livre.categorie))
+        .order_by(Livre.titre, Livre.id)
+        .limit(taille)
+        .offset((page - 1) * taille)
     ).all()
 
+    compteurs = {
+        livre_id: (nb, dispo)
+        for livre_id, nb, dispo in db.execute(
+            select(
+                Exemplaire.livre_id,
+                func.count(),
+                func.sum(case((Exemplaire.statut == StatutExemplaire.DISPONIBLE, 1), else_=0)),
+            )
+            .where(Exemplaire.livre_id.in_([l.id for l in livres]))
+            .group_by(Exemplaire.livre_id)
+        )
+    }
     resultats = []
-    for ligne in lignes:
-        # [Q01] Requêtes N+1 : 4 requêtes supplémentaires par livre affiché.
-        livre = db.get(Livre, ligne.id)
+    for livre in livres:
+        nb, dispo = compteurs.get(livre.id, (0, 0))
         resultats.append(
             {
-                "id": ligne.id,
-                "isbn": ligne.isbn,
-                "titre": ligne.titre,
-                "annee": ligne.annee,
+                "id": livre.id,
+                "isbn": livre.isbn,
+                "titre": livre.titre,
+                "annee": livre.annee,
                 "resume": None,
-                "categorie": livre.categorie if livre else None,
-                "auteurs": list(livre.auteurs) if livre else [],
-                "nb_exemplaires": db.scalar(
-                    select(func.count()).where(Exemplaire.livre_id == ligne.id)
-                ),
-                "nb_disponibles": db.scalar(
-                    select(func.count()).where(
-                        Exemplaire.livre_id == ligne.id,
-                        Exemplaire.statut == StatutExemplaire.DISPONIBLE,
-                    )
-                ),
+                "categorie": livre.categorie,
+                "auteurs": list(livre.auteurs),
+                "nb_exemplaires": nb,
+                "nb_disponibles": int(dispo or 0),
             }
         )
     return total, resultats
