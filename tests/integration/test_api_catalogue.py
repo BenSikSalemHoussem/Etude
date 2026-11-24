@@ -50,6 +50,18 @@ def test_suppression_refusee_si_pret_actif(client, h, catalogue):
     assert r.status_code == 409
 
 
+def test_suppression_refusee_si_historique_de_prets(client, h, catalogue, comptes):
+    """DR4 (trouvé par Newman) : un livre déjà prêté garde son historique ; 409 au lieu de 500."""
+    r = client.post("/api/prets", headers=h["biblio"], json={
+        "exemplaire_id": catalogue["exemplaires"]["l2"], "adherent_id": comptes["adherent"].id})
+    client.post(f"/api/prets/{r.json()['id']}/retour", headers=h["biblio"])
+    r = client.delete(f"/api/livres/{catalogue['livres'][1]}", headers=h["biblio"])
+    assert r.status_code == 409 and r.json()["regle"] == "INTEGRITE"
+    r = client.delete(f"/api/exemplaires/{catalogue['exemplaires']['l2']}", headers=h["biblio"])
+    assert r.status_code == 409
+    assert client.get(f"/api/livres/{catalogue['livres'][1]}").status_code == 200
+
+
 def test_creation_livre_interdite_adherent_et_anonyme(client, h):
     corps = {"isbn": NOUVEL_ISBN, "titre": "X"}
     assert client.post("/api/livres", json=corps, headers=h["adherent"]).status_code == 403

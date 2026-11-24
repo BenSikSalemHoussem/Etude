@@ -60,6 +60,8 @@ def creer_app() -> FastAPI:
         reponse = await call_next(request)
         documentation = request.url.path in ("/docs", "/redoc")
         reponse.headers["Content-Security-Policy"] = CSP_DOCUMENTATION if documentation else CSP_APPLICATION
+        if not documentation:  # la page Swagger charge des ressources d'un CDN
+            reponse.headers["Cross-Origin-Embedder-Policy"] = "require-corp"
         for nom, valeur in ENTETES_SECURITE.items():
             reponse.headers[nom] = valeur
         if not request.url.path.startswith("/static/"):

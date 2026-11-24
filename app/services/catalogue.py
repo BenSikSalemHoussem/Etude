@@ -163,6 +163,12 @@ def modifier_livre(db: Session, livre_id: int, donnees: LivreMaj, acteur: Utilis
     return livre
 
 
+def _a_historique(db: Session, condition) -> bool:
+    """[DR4 corrigé] Vrai si des prêts (même terminés) référencent ces exemplaires.
+    Les supprimer violerait l'intégrité référentielle (erreur 500 en v1.0)."""
+    return db.scalar(select(Pret.id).join(Exemplaire).where(condition).limit(1)) is not None
+
+
 def supprimer_livre(db: Session, livre_id: int, acteur: Utilisateur) -> None:
     livre = obtenir_livre(db, livre_id)
     actifs = db.scalar(
@@ -173,6 +179,12 @@ def supprimer_livre(db: Session, livre_id: int, acteur: Utilisateur) -> None:
     )
     if actifs:
         raise RegleMetierError("RM3", "Suppression impossible : des prêts sont en cours.")
+    if _a_historique(db, Exemplaire.livre_id == livre_id):
+        raise RegleMetierError(
+            "INTEGRITE",
+            "Suppression impossible : le livre a un historique de prêts à conserver. "
+            "Retirez plutôt ses exemplaires (statut PERDU).",
+        )
     journaliser(db, "LIVRE_SUPPRESSION", acteur.id, f"livre:{livre.id}", livre.isbn)
     db.delete(livre)
     db.commit()
@@ -281,6 +293,8 @@ def supprimer_exemplaire(db: Session, exemplaire_id: int, acteur: Utilisateur) -
     exemplaire = obtenir_exemplaire(db, exemplaire_id)
     if exemplaire.statut == StatutExemplaire.PRETE:
         raise RegleMetierError("RM3", "Exemplaire actuellement prêté.")
+    if _a_historique(db, Exemplaire.id == exemplaire_id):
+        raise RegleMetierError("INTEGRITE", "Exemplaire avec historique de prêts : passez-le au statut PERDU.")
     journaliser(db, "EXEMPLAIRE_SUPPRESSION", acteur.id, f"exemplaire:{exemplaire_id}")
     db.delete(exemplaire)
     db.commit()

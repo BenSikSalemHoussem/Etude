@@ -141,3 +141,10 @@ def test_f08_rollback_apres_erreur_d_integrite(client, h, db):
     assert client.post("/api/categories", json={"nom": "Unique"}, headers=h["biblio"]).status_code == 409
     assert client.post("/api/categories", json={"nom": "Autre"}, headers=h["biblio"]).status_code == 201
     assert db.scalar(select(Livre).limit(1)) is None
+
+
+@pytest.mark.parametrize("url", ["/api/livres", "/catalogue"])
+def test_f09_numero_de_page_demesure(client_sans_exceptions, url):
+    """DR5 (alerte ZAP « Integer Overflow ») : un numéro de page énorme donne une erreur 4xx, pas un 500."""
+    r = client_sans_exceptions.get(url, params={"page": "6" * 40})
+    assert 400 <= r.status_code < 500
