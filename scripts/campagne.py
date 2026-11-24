@@ -142,6 +142,7 @@ def etape_tests(d: Path, _):
             "--cov-report=term",
         ],
     )
+    (dossier / "couverture" / ".gitignore").unlink(missing_ok=True)  # pour versionner le rapport HTML
     cov = json.loads((dossier / "couverture.json").read_text())["totals"]
     res["couverture_lignes"] = round(cov["percent_covered"], 1)
     res["couverture_branches"] = round(100 * cov["covered_branches"] / max(cov["num_branches"], 1), 1)
@@ -240,7 +241,7 @@ def etape_dast(d: Path, srv: "Serveur"):
             "--url",
             srv.url,
             "--sortie",
-            str(dossier / "verifications_D01_D10.md"),
+            str(dossier / "verifications_dast.md"),
             "--json",
             str(dossier / "verifications.json"),
         ],
