@@ -82,6 +82,7 @@ def test_s06_hachage_mots_de_passe_robuste(db, comptes):
     assert h1 != h2, "pas de sel : même mot de passe -> même hash"
 
 
+@pytest.mark.filterwarnings("ignore::Warning")  # clés volontairement trop courtes (attaque simulée)
 def test_s07_secret_jwt_non_devinable(client, comptes):
     """V07 : un jeton signé avec un secret faible connu doit être refusé."""
     assert len(config.SECRET_KEY) >= 32
