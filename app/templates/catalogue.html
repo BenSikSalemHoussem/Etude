@@ -15,8 +15,8 @@
   <button type="submit">Rechercher</button>
 </form>
 {% if q %}
-  {# [V02] XSS réfléchi : le texte saisi est affiché sans échappement. #}
-  <p id="resume-recherche">Résultats pour : {{ q | safe }}</p>
+  {# [V02 corrigé] échappement automatique de Jinja2 : le texte est affiché, jamais exécuté. #}
+  <p id="resume-recherche">Résultats pour : {{ q }}</p>
 {% endif %}
 <p><strong id="nb-resultats">{{ total }}</strong> livre(s) trouvé(s).</p>
 <table>

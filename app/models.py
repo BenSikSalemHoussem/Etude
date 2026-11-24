@@ -101,7 +101,7 @@ class Livre(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     isbn: Mapped[str] = mapped_column(String(13), unique=True)
-    titre: Mapped[str] = mapped_column(String(255))
+    titre: Mapped[str] = mapped_column(String(255), index=True)
     annee: Mapped[int | None] = mapped_column(Integer, nullable=True)
     resume: Mapped[str | None] = mapped_column(Text, nullable=True)
     categorie_id: Mapped[int | None] = mapped_column(ForeignKey("categories.id"), nullable=True)
@@ -117,7 +117,7 @@ class Exemplaire(Base):
     __tablename__ = "exemplaires"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    livre_id: Mapped[int] = mapped_column(ForeignKey("livres.id", ondelete="CASCADE"))
+    livre_id: Mapped[int] = mapped_column(ForeignKey("livres.id", ondelete="CASCADE"), index=True)
     code_barre: Mapped[str] = mapped_column(String(40), unique=True)
     statut: Mapped[StatutExemplaire] = mapped_column(
         Enum(StatutExemplaire), default=StatutExemplaire.DISPONIBLE
@@ -131,9 +131,11 @@ class Pret(Base):
     __tablename__ = "prets"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    exemplaire_id: Mapped[int] = mapped_column(ForeignKey("exemplaires.id"))
-    adherent_id: Mapped[int] = mapped_column(ForeignKey("utilisateurs.id"))
-    statut: Mapped[StatutPret] = mapped_column(Enum(StatutPret), default=StatutPret.DEMANDE)
+    exemplaire_id: Mapped[int] = mapped_column(ForeignKey("exemplaires.id"), index=True)
+    adherent_id: Mapped[int] = mapped_column(ForeignKey("utilisateurs.id"), index=True)
+    statut: Mapped[StatutPret] = mapped_column(
+        Enum(StatutPret), default=StatutPret.DEMANDE, index=True
+    )
     date_demande: Mapped[datetime] = mapped_column(DateTime, default=maintenant)
     date_debut: Mapped[date | None] = mapped_column(Date, nullable=True)
     date_echeance: Mapped[date | None] = mapped_column(Date, nullable=True)

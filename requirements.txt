@@ -8,7 +8,7 @@ email-validator==2.4.0
 python-multipart==0.0.34
 psycopg[binary]==3.3.2
 requests==2.34.2
-# [V12] Composants avec vulnérabilités connues (versions anciennes figées) :
-Jinja2==3.1.2
-PyJWT==1.7.1
-urllib3==1.26.20
+# [V12 corrigé] Composants mis à jour (plus de vulnérabilité connue) :
+Jinja2==3.1.6
+PyJWT==2.15.1
+urllib3==2.8.0

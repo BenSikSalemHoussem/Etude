@@ -1,8 +1,10 @@
 """Schémas d'entrée/sortie de l'API (validation Pydantic)."""
 
+import re
 from datetime import date, datetime
+from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import AfterValidator, BaseModel, ConfigDict, EmailStr, Field
 
 from app.models import (
     Role,
@@ -10,6 +12,23 @@ from app.models import (
     StatutPret,
     StatutReservation,
 )
+
+
+def verifier_robustesse(mot_de_passe: str) -> str:
+    """[V16 corrigé] Politique minimale : 10 caractères, minuscule, majuscule, chiffre."""
+    regles = [
+        (len(mot_de_passe) >= 10, "au moins 10 caractères"),
+        (re.search(r"[a-z]", mot_de_passe), "une minuscule"),
+        (re.search(r"[A-Z]", mot_de_passe), "une majuscule"),
+        (re.search(r"\d", mot_de_passe), "un chiffre"),
+    ]
+    manquants = [texte for ok, texte in regles if not ok]
+    if manquants:
+        raise ValueError("Mot de passe trop faible : il faut " + ", ".join(manquants) + ".")
+    return mot_de_passe
+
+
+MotDePasse = Annotated[str, Field(max_length=128), AfterValidator(verifier_robustesse)]
 
 
 class ORM(BaseModel):
@@ -31,17 +50,18 @@ class Jeton(BaseModel):
 
 
 class InscriptionAdherent(BaseModel):
+    """[V15 corrigé] Pas de champ « role » : un champ inconnu envoyé par le client est ignoré,
+    l'inscription publique crée toujours un ADHERENT."""
+
     email: EmailStr
     nom: str = Field(min_length=2, max_length=120)
-    mot_de_passe: str = Field(min_length=1, max_length=128)
-    # [V15] Affectation de masse : le client peut choisir son propre rôle.
-    role: Role = Role.ADHERENT
+    mot_de_passe: MotDePasse
 
 
 class UtilisateurCreation(BaseModel):
     email: EmailStr
     nom: str = Field(min_length=2, max_length=120)
-    mot_de_passe: str = Field(min_length=8, max_length=128)
+    mot_de_passe: MotDePasse
     role: Role
 
 

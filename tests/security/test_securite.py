@@ -82,6 +82,7 @@ def test_s06_hachage_mots_de_passe_robuste(db, comptes):
     assert h1 != h2, "pas de sel : même mot de passe -> même hash"
 
 
+@pytest.mark.filterwarnings("ignore::Warning")  # clés volontairement trop courtes (attaque simulée)
 def test_s07_secret_jwt_non_devinable(client, comptes):
     """V07 : un jeton signé avec un secret faible connu doit être refusé."""
     assert len(config.SECRET_KEY) >= 32
@@ -143,9 +144,11 @@ def test_s10_entetes_de_securite(client, url):
 
 def test_s11_cookie_de_session_protege(client, comptes):
     """V10 : cookie de session HttpOnly + SameSite."""
-    r = client.post("/connexion", data={"email": COMPTES["adherent"][0], "mot_de_passe": MDP},
+    client.get("/connexion")  # récupère le jeton anti-CSRF (V17), comme un navigateur
+    r = client.post("/connexion", data={"email": COMPTES["adherent"][0], "mot_de_passe": MDP,
+                                        "csrf_token": client.cookies.get("csrf_token", "")},
                     follow_redirects=False)
-    cookie = r.headers["set-cookie"].lower()
+    cookie = next(c for c in r.headers.get_list("set-cookie") if c.startswith("access_token")).lower()
     assert "httponly" in cookie
     assert "samesite=lax" in cookie or "samesite=strict" in cookie
 
@@ -208,3 +211,26 @@ def test_s14_appel_externe_securise(monkeypatch):
     openlibrary.chercher_par_isbn("9782070360024")
     assert appels.get("verify", True) is not False
     assert appels.get("timeout") is not None
+
+
+# --- A01 Falsification de requête inter-sites (faille découverte par ZAP sur la v1.0) ---------------
+
+
+def test_s15_csrf_formulaire_sans_jeton_refuse(client, comptes):
+    """V17 : un site tiers ne peut pas soumettre un formulaire à la place de l'utilisateur."""
+    r = client.post("/connexion", data={"email": COMPTES["adherent"][0], "mot_de_passe": MDP},
+                    follow_redirects=False)
+    assert r.status_code == 403
+
+
+def test_s15b_csrf_jeton_falsifie_refuse(client, comptes):
+    client.get("/connexion")
+    r = client.post("/connexion", data={"email": COMPTES["adherent"][0], "mot_de_passe": MDP,
+                                        "csrf_token": "jeton-invente"}, follow_redirects=False)
+    assert r.status_code == 403
+
+
+def test_s15c_cookie_csrf_protege(client):
+    r = client.get("/connexion")
+    cookie = next(c for c in r.headers.get_list("set-cookie") if c.startswith("csrf_token")).lower()
+    assert "httponly" in cookie and "samesite=strict" in cookie

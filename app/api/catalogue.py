@@ -20,7 +20,7 @@ from app.schemas import (
     LivreSortie,
     PageLivres,
 )
-from app.securite import personnel, utilisateur_courant
+from app.securite import personnel
 from app.services import catalogue as service
 from app.services.regles import isbn13_valide
 
@@ -34,7 +34,7 @@ router = APIRouter(prefix="/api", tags=["Catalogue"])
 def rechercher(
     q: str | None = Query(default=None, max_length=100),
     categorie_id: int | None = None,
-    page: int = Query(default=1, ge=1),
+    page: int = Query(default=1, ge=1, le=10_000),  # [DR5] évite le dépassement d'entier SQL
     taille: int = Query(default=20, ge=1, le=100),
     db: Session = Depends(get_db),
 ):
@@ -68,7 +68,7 @@ def modifier_livre(
 def supprimer_livre(
     livre_id: int,
     db: Session = Depends(get_db),
-    acteur: Utilisateur = Depends(utilisateur_courant),  # [V05] aucun contrôle de rôle
+    acteur: Utilisateur = Depends(personnel),  # [V05 corrigé] réservé au personnel
 ):
     service.supprimer_livre(db, livre_id, acteur)
     return Response(status_code=204)

@@ -12,9 +12,9 @@
 {% if livre.resume %}<p>{{ livre.resume }}</p>{% endif %}
 {% if utilisateur and utilisateur.role.value == "ADHERENT" %}
   {% if infos.nb_disponibles > 0 %}
-    <form method="post" action="/livres/{{ livre.id }}/emprunter"><button type="submit">Demander un prêt</button></form>
+    <form method="post" action="/livres/{{ livre.id }}/emprunter"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit">Demander un prêt</button></form>
   {% else %}
-    <form method="post" action="/livres/{{ livre.id }}/reserver"><button type="submit">Réserver</button></form>
+    <form method="post" action="/livres/{{ livre.id }}/reserver"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button type="submit">Réserver</button></form>
   {% endif %}
 {% elif not utilisateur %}
   <p><a href="/connexion">Connectez-vous</a> pour emprunter ce livre.</p>

@@ -7,9 +7,16 @@ from tests.conftest import COMPTES, MDP
 pytestmark = pytest.mark.integration
 
 
+def soumettre(client, url, data=None, **kwargs):
+    """Soumet un formulaire web comme un navigateur : avec le jeton anti-CSRF de la page."""
+    if "csrf_token" not in client.cookies:
+        client.get("/connexion")
+    return client.post(url, data={**(data or {}), "csrf_token": client.cookies.get("csrf_token", "")}, **kwargs)
+
+
 def se_connecter(client, cle):
-    return client.post("/connexion", data={"email": COMPTES[cle][0], "mot_de_passe": MDP},
-                       follow_redirects=False)
+    return soumettre(client, "/connexion", {"email": COMPTES[cle][0], "mot_de_passe": MDP},
+                     follow_redirects=False)
 
 
 def test_page_connexion(client):
@@ -24,7 +31,7 @@ def test_connexion_reussie_redirige_et_pose_cookie(client, comptes):
 
 
 def test_connexion_echouee(client, comptes):
-    r = client.post("/connexion", data={"email": COMPTES["adherent"][0], "mot_de_passe": "faux"})
+    r = soumettre(client, "/connexion", {"email": COMPTES["adherent"][0], "mot_de_passe": "faux"})
     assert r.status_code == 401 and "Identifiants invalides" in r.text
 
 
@@ -41,9 +48,9 @@ def test_fiche_livre(client, catalogue):
 
 def test_parcours_adherent_emprunt_web(client, comptes, catalogue):
     se_connecter(client, "adherent")
-    r = client.post(f"/livres/{catalogue['livres'][1]}/emprunter", follow_redirects=True)
+    r = soumettre(client, f"/livres/{catalogue['livres'][1]}/emprunter", follow_redirects=True)
     assert "Demande de prêt enregistrée" in r.text
-    r = client.post(f"/livres/{catalogue['livres'][1]}/reserver", follow_redirects=True)
+    r = soumettre(client, f"/livres/{catalogue['livres'][1]}/reserver", follow_redirects=True)
     # RM7 : l'exemplaire restant est encore disponible, la réservation est refusée.
     assert "exemplaire est disponible" in r.text
     r = client.get("/mes-prets")
@@ -55,13 +62,13 @@ def test_parcours_bibliothecaire_web(client, comptes, catalogue, h):
                           headers=h["adherent"]).json()["id"]
     se_connecter(client, "biblio")
     assert "table-demandes" in client.get("/gestion").text
-    r = client.post(f"/gestion/prets/{pret_id}/valider", follow_redirects=True)
+    r = soumettre(client, f"/gestion/prets/{pret_id}/valider", follow_redirects=True)
     assert "Prêt validé" in r.text
-    r = client.post(f"/gestion/prets/{pret_id}/retour", follow_redirects=True)
+    r = soumettre(client, f"/gestion/prets/{pret_id}/retour", follow_redirects=True)
     assert "Retour enregistré" in r.text
-    r = client.post(f"/gestion/prets/{pret_id}/retour", follow_redirects=True)
+    r = soumettre(client, f"/gestion/prets/{pret_id}/retour", follow_redirects=True)
     assert "Transition interdite" in r.text
-    assert client.post("/gestion/retards", follow_redirects=True).status_code == 200
+    assert soumettre(client, "/gestion/retards", follow_redirects=True).status_code == 200
     assert "taux d'occupation" in client.get("/tableau-de-bord").text
 
 
@@ -89,3 +96,10 @@ def test_deconnexion(client, comptes):
 
 def test_sante(client):
     assert client.get("/sante").json() == {"statut": "ok"}
+
+
+def test_formulaire_sans_jeton_csrf_refuse(client, comptes):
+    """V17 : un formulaire POST sans jeton anti-CSRF est refusé (403)."""
+    r = client.post("/connexion", data={"email": COMPTES["adherent"][0], "mot_de_passe": MDP},
+                    follow_redirects=False)
+    assert r.status_code == 403

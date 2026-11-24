@@ -1,7 +1,10 @@
 """Authentification, mots de passe, jetons et contrôle d'accès par rôle."""
 
+import base64
 import hashlib
-from datetime import datetime, timedelta
+import hmac
+import secrets
+from datetime import UTC, datetime, timedelta
 
 import jwt
 from fastapi import Depends, HTTPException, Request, status
@@ -17,23 +20,42 @@ COOKIE_NAME = "access_token"
 # --- Mots de passe ------------------------------------------------------------
 
 
-def hacher_mot_de_passe(mot_de_passe: str) -> str:
-    # [V06] MD5 sans sel : rapide à casser, deux mots de passe identiques ont le même hash.
-    return hashlib.md5(mot_de_passe.encode()).hexdigest()
+# [V06 corrigé] PBKDF2-HMAC-SHA256, sel aléatoire de 16 octets, 600 000 itérations.
+# Format stocké : pbkdf2_sha256$<itérations>$<sel base64>$<empreinte base64>
+
+
+def _b64(octets: bytes) -> str:
+    return base64.b64encode(octets).decode()
+
+
+def hacher_mot_de_passe(mot_de_passe: str, sel: bytes | None = None, iterations: int | None = None) -> str:
+    sel = sel or secrets.token_bytes(16)
+    iterations = iterations or config.PBKDF2_ITERATIONS
+    empreinte = hashlib.pbkdf2_hmac("sha256", mot_de_passe.encode(), sel, iterations)
+    return f"pbkdf2_sha256${iterations}${_b64(sel)}${_b64(empreinte)}"
 
 
 def verifier_mot_de_passe(mot_de_passe: str, hash_enregistre: str) -> bool:
-    return hacher_mot_de_passe(mot_de_passe) == hash_enregistre
+    try:
+        algo, iterations, sel, attendu = hash_enregistre.split("$")
+    except ValueError:
+        return False
+    if algo != "pbkdf2_sha256":
+        return False
+    calcule = hacher_mot_de_passe(mot_de_passe, base64.b64decode(sel), int(iterations))
+    return hmac.compare_digest(calcule.split("$")[3], attendu)  # comparaison à temps constant
 
 
 # --- Jetons JWT -----------------------------------------------------------------
 
 
 def creer_jeton(utilisateur: Utilisateur) -> str:
+    maintenant = datetime.now(UTC)
     charge = {
         "sub": str(utilisateur.id),
         "role": utilisateur.role.value,
-        "exp": datetime.utcnow() + timedelta(minutes=config.TOKEN_DURATION_MINUTES),
+        "iat": maintenant,
+        "exp": maintenant + timedelta(minutes=config.TOKEN_DURATION_MINUTES),
     }
     jeton = jwt.encode(charge, config.SECRET_KEY, algorithm=config.JWT_ALGORITHM)
     return jeton.decode() if isinstance(jeton, bytes) else jeton
@@ -41,7 +63,12 @@ def creer_jeton(utilisateur: Utilisateur) -> str:
 
 def lire_jeton(jeton: str) -> dict:
     try:
-        return jwt.decode(jeton, config.SECRET_KEY, algorithms=[config.JWT_ALGORITHM])
+        return jwt.decode(
+            jeton,
+            config.SECRET_KEY,
+            algorithms=[config.JWT_ALGORITHM],
+            options={"require": ["exp", "sub"]},
+        )
     except jwt.PyJWTError as exc:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Jeton invalide") from exc
 

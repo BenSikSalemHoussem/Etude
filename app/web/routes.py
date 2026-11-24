@@ -1,15 +1,18 @@
 """Interface web (rendu serveur Jinja2)."""
 
+import hmac
+import secrets
 from datetime import date
 from pathlib import Path
 from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, Form, Query, Request
+from fastapi import APIRouter, Depends, Form, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app import config
 from app.database import get_db
 from app.models import (
     Categorie,
@@ -27,7 +30,22 @@ from app.services.erreurs import Interdit, NonTrouve
 from app.services.regles import RegleMetierError
 
 templates = Jinja2Templates(directory=str(Path(__file__).resolve().parent.parent / "templates"))
-router = APIRouter(include_in_schema=False)
+CSRF_COOKIE = "csrf_token"
+
+
+async def verifier_csrf(request: Request) -> None:
+    """[V17 corrigé] Jeton anti-CSRF (double soumission) exigé sur tout formulaire POST :
+    le champ caché du formulaire doit être égal au cookie posé à l'affichage de la page."""
+    if request.method != "POST":
+        return
+    formulaire = await request.form()
+    recu = str(formulaire.get("csrf_token", ""))
+    attendu = request.cookies.get(CSRF_COOKIE, "")
+    if not attendu or not hmac.compare_digest(attendu, recu):
+        raise HTTPException(403, "Jeton anti-CSRF absent ou invalide : rechargez la page.")
+
+
+router = APIRouter(include_in_schema=False, dependencies=[Depends(verifier_csrf)])
 
 PERSONNEL = (Role.ADMIN, Role.BIBLIOTHECAIRE)
 
@@ -45,13 +63,18 @@ def date_ou_none(valeur: str | None) -> date | None:
 
 
 def page(request: Request, nom: str, utilisateur: Utilisateur | None, code: int = 200, **ctx):
+    jeton = request.cookies.get(CSRF_COOKIE) or secrets.token_urlsafe(32)
     contexte = {
         "utilisateur": utilisateur,
         "msg": request.query_params.get("msg"),
         "err": request.query_params.get("err"),
+        "csrf_token": jeton,
         **ctx,
     }
-    return templates.TemplateResponse(request, nom, contexte, status_code=code)
+    reponse = templates.TemplateResponse(request, nom, contexte, status_code=code)
+    if CSRF_COOKIE not in request.cookies:
+        reponse.set_cookie(CSRF_COOKIE, jeton, httponly=True, samesite="strict", secure=config.COOKIE_SECURE)
+    return reponse
 
 
 def rediriger(url: str, msg: str | None = None, err: str | None = None) -> RedirectResponse:
@@ -102,11 +125,21 @@ def connexion(
     ip = request.client.host if request.client else None
     try:
         utilisateur = service_utilisateurs.authentifier(db, email, mot_de_passe, ip)
+    except service_utilisateurs.CompteBloque as exc:
+        return page(request, "connexion.html", None, code=429, erreur=str(exc), email=email)
     except service_utilisateurs.EchecConnexion as exc:
         return page(request, "connexion.html", None, code=401, erreur=str(exc), email=email)
     reponse = RedirectResponse("/catalogue", status_code=303)
-    # [V10] Cookie de session sans HttpOnly, sans SameSite, sans Secure.
-    reponse.set_cookie(COOKIE_NAME, creer_jeton(utilisateur))
+    # [V10 corrigé] Cookie inaccessible au JavaScript (HttpOnly), non envoyé par les
+    # sites tiers (SameSite=Lax), limité à la durée du jeton, Secure en HTTPS.
+    reponse.set_cookie(
+        COOKIE_NAME,
+        creer_jeton(utilisateur),
+        httponly=True,
+        samesite="lax",
+        secure=config.COOKIE_SECURE,
+        max_age=config.TOKEN_DURATION_MINUTES * 60,
+    )
     return reponse
 
 
@@ -125,7 +158,7 @@ def catalogue_page(
     request: Request,
     q: str | None = Query(default=None, max_length=100),
     categorie: str | None = Query(default=None, alias="categorie_id", max_length=10),
-    page_num: int = Query(default=1, ge=1, alias="page"),
+    page_num: int = Query(default=1, ge=1, le=10_000, alias="page"),  # [DR5] borne haute
     db: Session = Depends(get_db),
     utilisateur=Depends(utilisateur_optionnel),
 ):
