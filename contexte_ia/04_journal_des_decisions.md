@@ -19,7 +19,10 @@ Ordre chronologique (24 novembre 2026).
    - ZAP signalait encore 2 alertes High (Path Traversal et File Inclusion sur `categorie_id`). Analyse : **faux positifs**. Un filtre invalide était ignoré en silence, et ZAP compare des similarités de réponses. Correction de durcissement DR6 : filtre non numérique refusé (400). Les rapports de la passe 1 sont conservés dans `reports/apres/dast/passe1/`.
    - Locust a eu 2 échecs : il utilisait adherent4, bloqué par D08. Locust utilise désormais adherent10 à adherent49.
    - Le tag `v2.0-securisee` a été déplacé sur le commit final, puis la campagne APRÈS a été relancée en entier.
-10. **Performance.** La v1 respectait déjà l'exigence (p95 max ≈ 240 ms < 500 ms). La v2 l'améliore nettement (p95 ≈ 40 ms) grâce à la correction Q01. La connexion est plus lente en v2 (PBKDF2, 600 000 itérations). C'est un compromis de sécurité volontaire, et la connexion est exclue de l'exigence de consultation.
+10. **Passe 2.** Il restait « File Inclusion » (faux positif) : une valeur longue donnait 422 et une courte 400. La validation a été unifiée et la campagne relancée : **ZAP 0 High/Medium/Low**.
+11. **Portabilité** (`scripts/portabilite.py`) : P1 et P2 réussis.
+12. **Dossier `contexte_ia/`** créé à la demande de l'étudiant. **Push** vers https://github.com/BenSikSalemHoussem/ProjetQLAT, à la demande de l'étudiant : fusion de l'historique initial du dépôt, sans force push, et tags poussés.
+13. **Performance.** La v1 respectait déjà l'exigence (p95 max ≈ 240 ms < 500 ms). La v2 l'améliore nettement (p95 ≈ 40 ms) grâce à la correction Q01. La connexion est plus lente en v2 (PBKDF2, 600 000 itérations). C'est un compromis de sécurité volontaire, et la connexion est exclue de l'exigence de consultation.
 
 ## Décisions de conception notables
 

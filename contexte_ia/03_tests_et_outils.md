@@ -36,7 +36,7 @@ python -m scripts.portabilite                                  # Docker requis
 ## Rapports versionnés
 
 - `reports/avant/` : campagne sur `v1.0-vulnerable` (commit c6b81a9). Les étapes `dast` et `perf` ont été relancées après la correction des outils (commit e580c2a, voir journal).
-- `reports/apres/` : campagne sur `v2.0-securisee`. `reports/apres/dast/passe1/` contient le premier scan ZAP de la v2, avec les 2 faux positifs analysés (DR6).
+- `reports/apres/` : campagne sur `v2.0-securisee`. `reports/apres/dast/passe1_faux_positifs/` et `passe2_faux_positif/` contiennent les scans ZAP intermédiaires de la v2 (faux positifs analysés, DR6).
 - `reports/portabilite/` : sortie de `scripts/portabilite.py`.
 - `reports/*/perf/requetes_sql.txt` : preuve Q01 (94 requêtes SQL → 4).
 

@@ -80,7 +80,7 @@ Pour voir une faille : `git show v1.0-vulnerable:<fichier>`. Dans le code v1, ch
 | Q03 | Panne de l'API externe masquée | integrations/openlibrary.py | aaf546b |
 | DR4 | Erreur 500 en supprimant un livre avec historique (**trouvé par Newman**) | services/catalogue.py | 6f7d463 |
 | DR5 | Erreur 500 avec un numéro de page énorme (**trouvé par ZAP**) | api/catalogue.py, web/routes.py | 6f7d463 |
-| DR6 | Filtre invalide ignoré en silence : faux positifs ZAP « Path Traversal » et « File Inclusion » | web/routes.py | commit « fix(DR6) » |
+| DR6 | Validation incohérente des filtres : faux positifs ZAP « Path Traversal » et « File Inclusion » | web/routes.py | 2 commits « fix(DR6) » (773a52f, c3141de) |
 
 DR1 à DR3 (filtres vides en 422, débordement mobile, cache de session dans les tests) ont été trouvés par les tests E2E et d'intégration, et corrigés **avant** le tag v1. Catalogue complet : `docs/03_catalogue_vulnerabilites.md`.
 
