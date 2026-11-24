@@ -10,6 +10,7 @@ from fastapi.templating import Jinja2Templates
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app import config
 from app.database import get_db
 from app.models import (
     Categorie,
@@ -102,11 +103,21 @@ def connexion(
     ip = request.client.host if request.client else None
     try:
         utilisateur = service_utilisateurs.authentifier(db, email, mot_de_passe, ip)
+    except service_utilisateurs.CompteBloque as exc:
+        return page(request, "connexion.html", None, code=429, erreur=str(exc), email=email)
     except service_utilisateurs.EchecConnexion as exc:
         return page(request, "connexion.html", None, code=401, erreur=str(exc), email=email)
     reponse = RedirectResponse("/catalogue", status_code=303)
-    # [V10] Cookie de session sans HttpOnly, sans SameSite, sans Secure.
-    reponse.set_cookie(COOKIE_NAME, creer_jeton(utilisateur))
+    # [V10 corrigé] Cookie inaccessible au JavaScript (HttpOnly), non envoyé par les
+    # sites tiers (SameSite=Lax), limité à la durée du jeton, Secure en HTTPS.
+    reponse.set_cookie(
+        COOKIE_NAME,
+        creer_jeton(utilisateur),
+        httponly=True,
+        samesite="lax",
+        secure=config.COOKIE_SECURE,
+        max_age=config.TOKEN_DURATION_MINUTES * 60,
+    )
     return reponse
 
 
