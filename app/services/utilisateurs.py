@@ -1,5 +1,8 @@
 """Service utilisateurs : connexion, inscription, gestion des comptes et des rôles."""
 
+import secrets
+from datetime import datetime, timedelta
+
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -16,14 +19,38 @@ class EchecConnexion(Exception):
     pass
 
 
+class CompteBloque(EchecConnexion):
+    pass
+
+
 def authentifier(db: Session, email: str, mot_de_passe: str, ip: str | None = None) -> Utilisateur:
-    utilisateur = db.scalar(select(Utilisateur).where(Utilisateur.email == email.lower()))
-    # [V08] Aucune limite de tentatives : force brute possible.
-    # [V13] Les échecs de connexion ne sont pas journalisés.
-    if utilisateur is None or not verifier_mot_de_passe(mot_de_passe, utilisateur.mot_de_passe_hash):
-        raise EchecConnexion("Identifiants invalides")
-    if not utilisateur.actif:
-        raise EchecConnexion("Identifiants invalides")
+    """[V08 corrigé] Blocage temporaire après 5 échecs consécutifs.
+    [V13 corrigé] Échecs et blocages enregistrés dans le journal d'audit."""
+    email = email.lower()
+    utilisateur = db.scalar(select(Utilisateur).where(Utilisateur.email == email))
+    maintenant = datetime.now()
+
+    if utilisateur is not None and utilisateur.bloque_jusqua and utilisateur.bloque_jusqua > maintenant:
+        journaliser(db, "CONNEXION_REFUSEE_BLOCAGE", utilisateur.id, f"utilisateur:{utilisateur.id}", ip=ip)
+        db.commit()
+        raise CompteBloque("Compte temporairement bloqué après plusieurs échecs. Réessayez plus tard.")
+
+    if utilisateur is None or not utilisateur.actif or not verifier_mot_de_passe(
+        mot_de_passe, utilisateur.mot_de_passe_hash
+    ):
+        cible = f"utilisateur:{utilisateur.id}" if utilisateur else None
+        journaliser(db, "CONNEXION_ECHEC", utilisateur.id if utilisateur else None, cible, email, ip)
+        if utilisateur is not None:
+            utilisateur.echecs_connexion += 1
+            if utilisateur.echecs_connexion >= config.MAX_ECHECS_CONNEXION:
+                utilisateur.bloque_jusqua = maintenant + timedelta(minutes=config.DUREE_BLOCAGE_MINUTES)
+                utilisateur.echecs_connexion = 0
+                journaliser(db, "COMPTE_BLOQUE", utilisateur.id, cible, ip=ip)
+        db.commit()
+        raise EchecConnexion("Identifiants invalides")  # message identique : pas d'énumération
+
+    utilisateur.echecs_connexion = 0
+    utilisateur.bloque_jusqua = None
     journaliser(db, "CONNEXION_REUSSIE", utilisateur.id, f"utilisateur:{utilisateur.id}", ip=ip)
     db.commit()
     return utilisateur
@@ -106,14 +133,21 @@ def desactiver_utilisateur(db: Session, utilisateur_id: int, acteur: Utilisateur
 
 
 def creer_admin_initial(db: Session) -> None:
-    """Crée le compte administrateur au premier démarrage."""
+    """Crée le compte administrateur au premier démarrage.
+
+    [V07 corrigé] Mot de passe lu dans ADMIN_PASSWORD ; sinon un mot de passe aléatoire
+    est généré et affiché une seule fois dans le journal du serveur."""
     if db.scalar(select(Utilisateur.id).where(Utilisateur.role == Role.ADMIN)) is not None:
         return
+    mot_de_passe = config.ADMIN_PASSWORD
+    if not mot_de_passe:
+        mot_de_passe = secrets.token_urlsafe(12) + "aA1"
+        config.journal.warning("Compte admin@bibliotech.tn créé, mot de passe initial : %s", mot_de_passe)
     db.add(
         Utilisateur(
             email="admin@bibliotech.tn",
             nom="Administrateur",
-            mot_de_passe_hash=hacher_mot_de_passe(config.ADMIN_DEFAULT_PASSWORD),
+            mot_de_passe_hash=hacher_mot_de_passe(mot_de_passe),
             role=Role.ADMIN,
         )
     )

@@ -17,6 +17,8 @@ def connexion(donnees: Connexion, request: Request, db: Session = Depends(get_db
     ip = request.client.host if request.client else None
     try:
         utilisateur = service.authentifier(db, donnees.email, donnees.mot_de_passe, ip)
+    except service.CompteBloque as exc:
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, str(exc)) from exc
     except service.EchecConnexion as exc:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, str(exc)) from exc
     return Jeton(access_token=creer_jeton(utilisateur), role=utilisateur.role)

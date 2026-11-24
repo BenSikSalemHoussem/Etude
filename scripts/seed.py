@@ -3,7 +3,7 @@
 Usage : python -m scripts.seed [--livres 10000] [--reset]
 
 Comptes créés (mot de passe entre parenthèses) :
-  admin@bibliotech.tn        (variable ADMIN_PASSWORD, sinon valeur par défaut de la config)
+  admin@bibliotech.tn        (variable ADMIN_PASSWORD, sinon mot de passe aléatoire affiché au démarrage)
   biblio@bibliotech.tn       (Biblio#2026)
   adherent@bibliotech.tn     (Adherent#2026)
   adherent1..50@bibliotech.tn (Adherent#2026)
