@@ -11,11 +11,11 @@ from app.models import (
     Penalite,
     Pret,
     Reservation,
+    Role,
     StatutExemplaire,
     StatutPret,
     StatutReservation,
     Utilisateur,
-    Role,
 )
 
 

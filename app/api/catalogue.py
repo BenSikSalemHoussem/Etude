@@ -20,7 +20,7 @@ from app.schemas import (
     LivreSortie,
     PageLivres,
 )
-from app.securite import personnel, utilisateur_courant
+from app.securite import personnel
 from app.services import catalogue as service
 from app.services.regles import isbn13_valide
 
@@ -68,7 +68,7 @@ def modifier_livre(
 def supprimer_livre(
     livre_id: int,
     db: Session = Depends(get_db),
-    acteur: Utilisateur = Depends(utilisateur_courant),  # [V05] aucun contrôle de rôle
+    acteur: Utilisateur = Depends(personnel),  # [V05 corrigé] réservé au personnel
 ):
     service.supprimer_livre(db, livre_id, acteur)
     return Response(status_code=204)

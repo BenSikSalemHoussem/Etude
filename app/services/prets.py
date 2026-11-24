@@ -35,7 +35,10 @@ def obtenir_pret(db: Session, pret_id: int, acteur: Utilisateur) -> Pret:
     pret = db.get(Pret, pret_id)
     if pret is None:
         raise NonTrouve(f"Prêt {pret_id} introuvable")
-    # [V04] IDOR : aucune vérification que le prêt appartient à l'adhérent connecté.
+    # [V04 corrigé] Un adhérent ne voit que ses propres prêts. On répond 404 (et non 403)
+    # pour ne pas révéler l'existence du prêt d'un autre adhérent.
+    if not est_personnel(acteur) and pret.adherent_id != acteur.id:
+        raise NonTrouve(f"Prêt {pret_id} introuvable")
     return pret
 
 

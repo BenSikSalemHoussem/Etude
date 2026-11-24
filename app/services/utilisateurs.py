@@ -40,7 +40,7 @@ def inscrire(db: Session, donnees: InscriptionAdherent) -> Utilisateur:
         email=donnees.email.lower(),
         nom=donnees.nom,
         mot_de_passe_hash=hacher_mot_de_passe(donnees.mot_de_passe),
-        role=donnees.role,  # [V15] rôle choisi par le client
+        role=Role.ADHERENT,  # [V15 corrigé] rôle imposé côté serveur
     )
     db.add(utilisateur)
     db.flush()
