@@ -103,3 +103,14 @@ def test_formulaire_sans_jeton_csrf_refuse(client, comptes):
     r = client.post("/connexion", data={"email": COMPTES["adherent"][0], "mot_de_passe": MDP},
                     follow_redirects=False)
     assert r.status_code == 403
+
+
+@pytest.mark.parametrize("params", [{"categorie_id": "catalogue"}, {"categorie_id": "1 OR 1=1"}])
+def test_filtre_invalide_refuse(client, params):
+    """DR6 : un filtre non numérique est refusé explicitement (400) au lieu d'être ignoré."""
+    r = client.get("/catalogue", params=params)
+    assert r.status_code == 400 and "invalide" in r.text
+
+
+def test_filtre_vide_accepte(client, catalogue):
+    assert client.get("/catalogue", params={"categorie_id": "", "q": ""}).status_code == 200

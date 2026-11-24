@@ -23,7 +23,8 @@ class Adherent(HttpUser):
     wait_time = between(0.5, 1.5)
 
     def on_start(self):
-        n = (next(NUMEROS) % 50) + 1
+        # adherent10..49 : les comptes 3 à 5 servent aux vérifications DAST (D08 en bloque un).
+        n = (next(NUMEROS) % 40) + 10
         r = self.client.post("/api/auth/connexion", name="POST /api/auth/connexion",
                              json={"email": f"adherent{n}@bibliotech.tn", "mot_de_passe": "Adherent#2026"})
         self.entetes = {"Authorization": f"Bearer {r.json().get('access_token', '')}"}

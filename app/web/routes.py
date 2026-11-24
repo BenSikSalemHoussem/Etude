@@ -50,16 +50,24 @@ router = APIRouter(include_in_schema=False, dependencies=[Depends(verifier_csrf)
 PERSONNEL = (Role.ADMIN, Role.BIBLIOTHECAIRE)
 
 
+class FiltreInvalide(ValueError):
+    pass
+
+
 def entier_ou_none(valeur: str | None) -> int | None:
-    """Un champ de formulaire vide (« Toutes ») vaut None ; une valeur non numérique est ignorée."""
-    return int(valeur) if valeur and valeur.isdigit() else None
+    """Un champ vide (« Toutes ») vaut None ; une valeur non numérique est refusée (DR6)."""
+    if not valeur:
+        return None
+    if not valeur.isdigit():
+        raise FiltreInvalide("Filtre de catégorie invalide.")
+    return int(valeur)
 
 
 def date_ou_none(valeur: str | None) -> date | None:
     try:
         return date.fromisoformat(valeur) if valeur else None
-    except ValueError:
-        return None
+    except ValueError as exc:
+        raise FiltreInvalide("Date invalide (format attendu AAAA-MM-JJ).") from exc
 
 
 def page(request: Request, nom: str, utilisateur: Utilisateur | None, code: int = 200, **ctx):
@@ -163,7 +171,10 @@ def catalogue_page(
     utilisateur=Depends(utilisateur_optionnel),
 ):
     taille = 20
-    categorie_id = entier_ou_none(categorie)
+    try:
+        categorie_id = entier_ou_none(categorie)
+    except FiltreInvalide as exc:
+        return page(request, "erreur.html", utilisateur, code=400, message=str(exc))
     total, livres = catalogue.rechercher_livres(db, q, categorie_id, page_num, taille)
     categories = db.scalars(select(Categorie).order_by(Categorie.nom)).all()
     return page(
@@ -323,8 +334,11 @@ def tableau(
     refus = acces_refuse(utilisateur, PERSONNEL)
     if refus:
         return refus
-    debut, fin = date_ou_none(debut_txt), date_ou_none(fin_txt)
-    categorie_id = entier_ou_none(categorie)
+    try:
+        debut, fin = date_ou_none(debut_txt), date_ou_none(fin_txt)
+        categorie_id = entier_ou_none(categorie)
+    except FiltreInvalide as exc:
+        return page(request, "erreur.html", utilisateur, code=400, message=str(exc))
     return page(
         request,
         "tableau_de_bord.html",
