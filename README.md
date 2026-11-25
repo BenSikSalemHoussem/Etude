@@ -44,6 +44,8 @@ Dockerfile, docker-compose.yml, .github/workflows/ci.yml
 | 07 | [Rapport de conformité ISO 25010](docs/07_rapport_conformite_iso25010.md) | Les 8 caractéristiques : exigence, preuve, mesure avant / après |
 | 08 | [Guide d'installation](docs/08_guide_installation.md) | Docker ou Python, comptes de démonstration, commandes de test |
 
+**Versions PDF** (plus lisibles, pour le rendu) : dossier [`docs/pdf/`](docs/pdf/), un PDF par document et un dossier complet réunissant les 8 documents, [`BiblioTech_dossier_complet.pdf`](docs/pdf/BiblioTech_dossier_complet.pdf). Les régénérer après une modification : `python -m scripts.exporter_pdf` (Chrome ou Chromium requis).
+
 ## Démarrage rapide
 
 ```bash

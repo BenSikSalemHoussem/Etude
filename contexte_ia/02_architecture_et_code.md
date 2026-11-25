@@ -33,9 +33,10 @@ scripts/
   verifications_dast.py  contrôles D01-D12 en boîte noire (style TP 3)
   compter_requetes.py  nombre de requêtes SQL d'une recherche (preuve Q01 : 94 -> 4)
   portabilite.py       P1 docker compose + PostgreSQL, P2 tests sous Linux Python 3.11
+  exporter_pdf.py      docs/*.md + README -> docs/pdf/*.pdf (Markdown -> HTML -> Chrome headless ; Mermaid via CDN)
 tests/                 voir 03_tests_et_outils.md
 reports/avant, reports/apres, reports/portabilite
-docs/01..08            livrables (voir README.md)
+docs/01..08            livrables (voir README.md) ; docs/pdf/ = versions PDF générées
 Dockerfile, docker-compose.yml, .env.exemple, .github/workflows/ci.yml
 ```
 
