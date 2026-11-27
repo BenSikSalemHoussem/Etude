@@ -1,4 +1,0 @@
-open -a Docker          # démarre Docker Desktop. Attends que la baleine en haut de l'écran arrête de bouger (~30 s)
-docker compose up -d    # démarre la base de données et l'application
-
-Ensuite, ouvre http://127.0.0.1:8000 dans ton navigateur.
