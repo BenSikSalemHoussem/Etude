@@ -7,6 +7,7 @@ One folder per project, each with its full commit history.
 - [bibliotheque](./bibliotheque)
 - [Django_projects](./Django_projects)
 - [ProjetQLAT](./ProjetQLAT)
+- [CineTrack](./CineTrack)
 
 ## ProjetQLAT versions
 
